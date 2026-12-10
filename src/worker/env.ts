@@ -6,7 +6,8 @@ export interface Env {
   /** Set via `wrangler var` / [vars] — non-secret configuration only. */
   APP_NAME?: string;
   APP_TAGLINE?: string;
-  /** AI provider secrets — NEVER hardcode; put them with `wrangler secret put …`. */
+  /** Static assets binding when deployed with Cloudflare Workers Assets. */
+  ASSETS?: { fetch(request: Request): Promise<Response> };
   GROQ_API_KEY?: string;
   GEMINI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;

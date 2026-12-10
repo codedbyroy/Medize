@@ -1,0 +1,28 @@
+# Medize / Swasthya Setu — Cloudflare Worker configuration
+#
+# Secrets are NEVER stored in this file. Configure them with:
+#   wrangler secret put GROQ_API_KEY
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put OPENROUTER_API_KEY
+# and read them at runtime via `env.GROQ_API_KEY` etc.
+
+name = "medize"
+main = "src/worker/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 database binding — the `DB` identifier is what code uses (env.DB).
+# Replace the placeholder database_id with the id from `wrangler d1 create medize`.
+[[d1_databases]]
+binding = "DB"
+database_name = "medize"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+APP_NAME = "Medize"
+APP_TAGLINE = "Swasthya Setu"
+
+# Local development:
+#   npm run dev:api        # wrangler dev (Worker + D1 local)
+#   npx wrangler d1 execute medize --local --file db/schema.sql
+#   npx wrangler d1 execute medize --local --file db/seed.sql

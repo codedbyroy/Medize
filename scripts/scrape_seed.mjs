@@ -1042,8 +1042,11 @@ export function renderSeedSql(catalog) {
    ${sqlStr(s.descriptionEn)}, ${sqlStr(s.descriptionHi)}, ${sqlStr(s.eligibilityEn)}, ${sqlStr(s.eligibilityHi)},
    ${sqlStr(s.coverageEn)}, ${sqlStr(s.coverageHi)}, ${sqlStr(JSON.stringify(s.documents))}, ${sqlStr(s.helpline)}, ${sqlStr(s.officialUrl)}, ${sqlStr(s.sourceUrl)})`,
   );
-  lines.push(`INSERT INTO schemes ${schemeColumns} VALUES`);
-  lines.push(schemeValues.join(',\n') + ';');
+  // One INSERT per row: D1 rejects individual statements over ~100 KB, and a
+  // single multi-row INSERT for the whole catalog exceeds that limit.
+  for (const row of schemeValues) {
+    lines.push(`INSERT INTO schemes ${schemeColumns} VALUES ${row.trimStart()};`);
+  }
   lines.push('');
 
   lines.push(`-- facilities (${facilities.length} rows)`);
@@ -1052,8 +1055,9 @@ export function renderSeedSql(catalog) {
    ${sqlStr(f.district)}, ${sqlStr(f.city)}, ${sqlStr(f.addressEn)}, ${sqlStr(f.addressHi)}, ${sqlStr(f.phone)}, ${sqlStr(f.helpline)}, ${f.latitude ?? 'NULL'}, ${f.longitude ?? 'NULL'},
    ${sqlStr(JSON.stringify(f.schemeCodes))}, ${sqlStr(JSON.stringify(f.documents))}, ${f.is24x7 ? 1 : 0}, ${f.cashless ? 1 : 0}, ${sqlStr(f.officialUrl)}, ${sqlStr(f.sourceUrl)})`,
   );
-  lines.push(`INSERT INTO facilities ${facilityColumns} VALUES`);
-  lines.push(facilityValues.join(',\n') + ';');
+  for (const row of facilityValues) {
+    lines.push(`INSERT INTO facilities ${facilityColumns} VALUES ${row.trimStart()};`);
+  }
   lines.push('');
 
   lines.push('COMMIT;');

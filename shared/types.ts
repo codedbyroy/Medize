@@ -192,48 +192,33 @@ export interface Paged<T> {
 
 export type AiProvider = 'groq' | 'gemini' | 'openrouter';
 
-export type AiIntent = 'eligibility' | 'documents' | 'facility_search' | 'scheme_explain' | 'general';
-
-export type ChatRole = 'system' | 'user' | 'assistant';
-
-export interface ChatMessage {
-  role: ChatRole;
-  content: string;
+/**
+ * POST /api/assist request body. `query` is required; the context fields are
+ * optional and empty strings are treated as "no filter" by the Worker.
+ */
+export interface AssistRequest {
+  query: string;
+  /** State/UT code, e.g. `KA`. */
+  state?: StateCode;
+  /** Facility type filter (`empanelled_hospital` is accepted as an alias of `hospital`). */
+  type?: FacilityType | 'empanelled_hospital';
+  /** Scheme code, e.g. `PMJAY` or `ARK_KA`. */
+  schemeCode?: SchemeCode;
+  lang?: Language;
 }
 
-export interface SourceCitation {
-  label: string;
-  url: string;
-}
-
-/** Runtime selection of which secret-backed provider to use — contains no secrets. */
-export interface AiProviderSelection {
-  provider: AiProvider;
-  model: string;
-}
-
-export interface AiAssistRequest {
-  messages: ChatMessage[];
-  intent?: AiIntent;
-  /** Grounding context so answers stay tied to seed data. */
-  context?: {
-    stateCode?: StateCode;
-    schemeCodes?: SchemeCode[];
-    facilityType?: FacilityType;
-    language?: Language;
-  };
-  /** Preferred answer language; defaults to `en`. */
-  language?: Language;
-}
-
-export interface AiAssistResponse {
-  answer: string;
-  language: Language;
-  citations: SourceCitation[];
-  suggestedSchemeCodes: SchemeCode[];
-  suggestedFacilityIds: string[];
-  /** Always surfaced to the user — AI output is advisory, not an official decision. */
-  disclaimer: string;
+/**
+ * POST /api/assist response. Both languages are always returned; the UI shows
+ * the one matching the visitor's language. `providerUsed` is null when the
+ * deterministic, catalog-grounded fallback answered (`fallbackUsed` = true).
+ */
+export interface AssistResponse {
+  answerEn: string;
+  answerHi: string;
+  providerUsed: AiProvider | null;
+  fallbackUsed: boolean;
+  matchedSchemes: SchemeCode[];
+  matchedFacilities: string[];
 }
 
 export interface EligibilityQuery {
@@ -260,11 +245,29 @@ export interface EligibilityResult {
 // API envelopes
 // ---------------------------------------------------------------------------
 
+/** GET /api/health — D1 reachability, row counts and provider-key presence (booleans only). */
 export interface HealthResponse {
   ok: boolean;
+  status: 'ok' | 'degraded';
   service: string;
   version: string;
   db: 'ready' | 'unavailable';
+  counts: { schemes: number; facilities: number; states: number };
+  providers: Record<AiProvider, boolean>;
+}
+
+/** GET /api/states item. */
+export interface StateSummary {
+  code: StateCode;
+  nameEn: string;
+  nameHi: string;
+  facilityCount: number;
+  schemeCount: number;
+}
+
+/** Envelope for list endpoints that are not paginated. */
+export interface ListResponse<T> {
+  items: T[];
 }
 
 export interface ApiError {

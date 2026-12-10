@@ -63,6 +63,14 @@ const indexCount = db
   .get().n;
 assert(indexCount >= 5, `at least 5 named indexes exist (found ${indexCount})`);
 
+console.log('==> D1 statement size');
+// Cloudflare D1 rejects single SQL statements over ~100 KB (SQLITE_TOOBIG under
+// `wrangler d1 execute --local`). Statements in the seed end at a `;` line break.
+const longestStatement = Math.max(
+  ...seedSql.split(';\n').map((stmt) => Buffer.byteLength(stmt, 'utf8')),
+);
+assert(longestStatement < 100_000, `every seed statement is < 100 KB for D1 (largest ${longestStatement} bytes)`);
+
 console.log('==> row counts & coverage');
 const schemeCount = db.prepare('SELECT COUNT(*) AS n FROM schemes').get().n;
 const facilityCount = db.prepare('SELECT COUNT(*) AS n FROM facilities').get().n;

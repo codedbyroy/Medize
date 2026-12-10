@@ -136,7 +136,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       ok: db === 'ready', status: db === 'ready' ? 'ok' : 'degraded',
       service: env.APP_NAME ?? 'Medize', version: '0.1.0', db, counts,
       providers,
-    });
+    }, db === 'ready' ? 200 : 503);
   }
 
   if (path === '/api/states' && request.method === 'GET') {
@@ -168,6 +168,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const state = url.searchParams.get('state') ?? url.searchParams.get('stateCode');
     const type = url.searchParams.get('type') ?? url.searchParams.get('facilityType');
     const scheme = url.searchParams.get('scheme') ?? url.searchParams.get('schemeCode');
+    const level = url.searchParams.get('level');
     const query = url.searchParams.get('q');
     if (state) { clauses.push('state_code = ?'); binds.push(state); }
     if (type) {
@@ -180,6 +181,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (scheme) {
       clauses.push('EXISTS (SELECT 1 FROM json_each(facilities.scheme_codes_json) AS sc WHERE sc.value = ?)');
       binds.push(scheme);
+    }
+    if (level) {
+      // "State schemes" = facilities linked to at least one scheme whose level is `state`.
+      if (!['central', 'state'].includes(level)) return json({ error: 'Invalid scheme level', code: 'invalid_level' }, 400);
+      clauses.push(`EXISTS (SELECT 1 FROM json_each(facilities.scheme_codes_json) AS sc
+        JOIN schemes AS sch ON sch.code = sc.value WHERE sch.level = ?)`);
+      binds.push(level);
     }
     if (query) {
       clauses.push('(name_en LIKE ? OR name_hi LIKE ? OR city LIKE ? OR district LIKE ? OR address_en LIKE ? OR address_hi LIKE ?)');
@@ -218,8 +226,21 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json({ error: 'query must be a non-empty string of at most 2000 characters', code: 'invalid_query' }, 400);
     }
     if (input.lang !== undefined && input.lang !== 'en' && input.lang !== 'hi') return json({ error: 'lang must be en or hi', code: 'invalid_language' }, 400);
-    const result = await assist(env, input as { query: string; state?: string; type?: string; schemeCode?: string; lang?: 'en' | 'hi' });
-    return json(result);
+    for (const field of ['state', 'type', 'schemeCode'] as const) {
+      const value = input[field];
+      if (value !== undefined && value !== null && (typeof value !== 'string' || value.length > 40)) {
+        return json({ error: `${field} must be a short string`, code: 'invalid_context' }, 400);
+      }
+    }
+    // Empty context values (e.g. an unset filter in the UI) mean "no filter".
+    const context = {
+      query: input.query,
+      state: typeof input.state === 'string' && input.state ? input.state : undefined,
+      type: typeof input.type === 'string' && input.type ? input.type : undefined,
+      schemeCode: typeof input.schemeCode === 'string' && input.schemeCode ? input.schemeCode : undefined,
+      lang: input.lang === 'hi' ? 'hi' as const : 'en' as const,
+    };
+    return json(await assist(env, context));
   }
 
   if (request.method !== 'GET' && request.method !== 'POST') {

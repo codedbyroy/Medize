@@ -1,120 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSync } from 'esbuild';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
-const bundled = path.join(tmpdir(), `medize-worker-${process.pid}.cjs`);
-buildSync({ entryPoints: ['src/worker/index.ts'], bundle: true, platform: 'node', format: 'cjs', outfile: bundled });
-const require = createRequire(import.meta.url);
-const worker = require(bundled).default;
+import { callWorker, d1, insertRow, openDatabase } from './helpers/worker-harness.mjs';
 
 const docs = JSON.stringify([{ id: 'aadhaar', en: 'Aadhaar card', hi: 'आधार कार्ड', required: true }]);
-const schemes = [
+const SCHEMES = [
   { id: 'sch_pmjay', code: 'PMJAY', name_en: 'Ayushman Bharat PM-JAY', name_hi: 'आयुष्मान भारत', level: 'central', state_code: null, description_en: 'National cashless healthcare', description_hi: 'राष्ट्रीय स्वास्थ्य सेवा', eligibility_en: 'Eligible listed families', eligibility_hi: 'पात्र परिवार', coverage_en: 'Cashless hospital cover', coverage_hi: 'नकदी रहित उपचार', documents_json: docs, helpline: '14555', official_url: 'https://example.org/pmjay', source_url: null },
   { id: 'sch_ka', code: 'ARK_KA', name_en: 'Arogya Karnataka', name_hi: 'आरोग्य कर्नाटक', level: 'state', state_code: 'KA', description_en: 'Karnataka state health cover', description_hi: 'कर्नाटक स्वास्थ्य योजना', eligibility_en: 'Karnataka residents', eligibility_hi: 'कर्नाटक निवासी', coverage_en: 'Treatment at network hospitals', coverage_hi: 'नेटवर्क अस्पतालों में उपचार', documents_json: docs, helpline: null, official_url: null, source_url: null },
 ];
-const facilities = [
+const FACILITIES = [
   { id: 'fac-ka', name_en: 'Bengaluru General Hospital', name_hi: 'बेंगलुरु सामान्य अस्पताल', facility_type: 'hospital', state_code: 'KA', state_name_en: 'Karnataka', state_name_hi: 'कर्नाटक', district: 'Bengaluru Urban', city: 'Bengaluru', address_en: 'MG Road', address_hi: 'एमजी रोड', phone: '0801234567', helpline: null, latitude: 12.97, longitude: 77.59, scheme_codes_json: '["ARK_KA","PMJAY"]', documents_json: docs, is_24x7: 1, cashless: 1, official_url: null, source_url: null },
+  { id: 'fac-cg', name_en: 'Raipur District Hospital', name_hi: 'रायपुर जिला अस्पताल', facility_type: 'hospital', state_code: 'CG', state_name_en: 'Chhattisgarh', state_name_hi: 'छत्तीसगढ़', district: 'Raipur', city: 'Raipur', address_en: 'Civil Lines', address_hi: 'सिविल लाइंस', phone: null, helpline: null, latitude: null, longitude: null, scheme_codes_json: '["PMJAY"]', documents_json: docs, is_24x7: 0, cashless: 1, official_url: null, source_url: null },
   { id: 'fac-up', name_en: 'Jan Aushadhi Kendra', name_hi: 'जन औषधि केंद्र', facility_type: 'jan_aushadhi', state_code: 'UP', state_name_en: 'Uttar Pradesh', state_name_hi: 'उत्तर प्रदेश', district: 'Lucknow', city: 'Lucknow', address_en: 'Hazratganj', address_hi: 'हजरतगंज', phone: null, helpline: null, latitude: null, longitude: null, scheme_codes_json: '[]', documents_json: '[]', is_24x7: 0, cashless: 0, official_url: null, source_url: null },
 ];
 
-function likeMatch(value, pattern) {
-  if (pattern === undefined) return true;
-  return String(value ?? '').toLowerCase().includes(String(pattern).replaceAll('%', '').toLowerCase());
+/** Real schema + the fixture rows, executed by SQLite. */
+function makeEnv(keys = {}) {
+  const db = openDatabase();
+  for (const row of SCHEMES) insertRow(db, 'schemes', row);
+  for (const row of FACILITIES) insertRow(db, 'facilities', row);
+  return { DB: d1(db), APP_NAME: 'Test Medize', ...keys };
 }
-function matchesScheme(row, sql, binds) {
-  let i = 0;
-  if (sql.includes('state_code = ?')) { if (row.state_code !== binds[i++]) return false; }
-  if (sql.includes('level = ? OR code = ?')) { const a = binds[i++]; const b = binds[i++]; if (row.level !== a && row.code !== b) return false; }
-  else if (sql.match(/\blevel = \?/)) { if (row.level !== binds[i++]) return false; }
-  if (sql.includes(' code = ?') && !sql.includes('level = ? OR code = ?') && !sql.includes('name_en LIKE ? OR name_hi LIKE ? OR code LIKE ?')) {
-    if (row.code !== binds[i++]) return false;
-  }
-  if (sql.includes('name_en LIKE ? OR name_hi LIKE ? OR code LIKE ?')) {
-    const patterns = binds.slice(i, i + 5); i += 5;
-    if (![row.name_en, row.name_hi, row.code, row.description_en, row.description_hi].some((x) => patterns.some((p) => likeMatch(x, p)))) return false;
-  }
-  return true;
-}
-function matchesFacility(row, sql, binds) {
-  let i = 0;
-  if (sql.includes('state_code = ?')) { if (row.state_code !== binds[i++]) return false; }
-  if (sql.includes('facility_type = ?')) { if (row.facility_type !== binds[i++]) return false; }
-  if (sql.includes('json_each(facilities.scheme_codes_json)')) { const code = binds[i++]; if (!JSON.parse(row.scheme_codes_json).includes(code)) return false; }
-  if (sql.includes('name_en LIKE ? OR name_hi LIKE ? OR city LIKE ?')) {
-    const patterns = binds.slice(i, i + 6); i += 6;
-    if (![row.name_en, row.name_hi, row.city, row.district, row.address_en, row.address_hi].some((x) => patterns.some((p) => likeMatch(x, p)))) return false;
-  }
-  return true;
-}
-
-class MemoryD1 {
-  prepare(sql) { return new MemoryStatement(this, sql); }
-}
-class MemoryStatement {
-  constructor(db, sql) { this.db = db; this.sql = sql.replace(/\s+/g, ' '); this.values = []; }
-  bind(...values) { this.values = values; return this; }
-  async first() {
-    if (this.sql.includes('SELECT (SELECT COUNT(*) FROM schemes)')) return { schemes: schemes.length, facilities: facilities.length, states: 2 };
-    if (this.sql.includes('COUNT(*) AS total FROM facilities')) return { total: facilities.filter((r) => matchesFacility(r, this.sql, this.values)).length };
-    if (this.sql.includes('FROM schemes WHERE id = ? OR code = ?')) return schemes.find((r) => r.id === this.values[0] || r.code === this.values[1]) ?? null;
-    if (this.sql.includes('FROM facilities WHERE id = ?')) return facilities.find((r) => r.id === this.values[0]) ?? null;
-    if (this.sql.includes('SELECT 1 AS ok')) return { ok: 1 };
-    return null;
-  }
-  async all() {
-    if (this.sql.includes('FROM ( SELECT state_code, state_name_en')) return { results: [
-      { code: 'KA', nameEn: 'Karnataka', nameHi: 'कर्नाटक', facilityCount: 1, schemeCount: 1 },
-      { code: 'UP', nameEn: 'Uttar Pradesh', nameHi: 'उत्तर प्रदेश', facilityCount: 1, schemeCount: 0 },
-    ] };
-    if (this.sql.includes('FROM schemes')) {
-      const filtered = schemes.filter((r) => matchesScheme(r, this.sql, this.values));
-      return { results: filtered };
-    }
-    if (this.sql.includes('FROM facilities')) {
-      const filtered = facilities.filter((r) => matchesFacility(r, this.sql, this.values));
-      const limitIndex = this.values.length - 2;
-      const limit = this.sql.includes('LIMIT ? OFFSET ?') ? Number(this.values[limitIndex]) : undefined;
-      const offset = this.sql.includes('LIMIT ? OFFSET ?') ? Number(this.values[limitIndex + 1]) : 0;
-      return { results: limit === undefined ? filtered : filtered.slice(offset, offset + limit) };
-    }
-    return { results: [] };
-  }
-}
-
-function makeEnv(keys = {}) { return { DB: new MemoryD1(), APP_NAME: 'Test Medize', ...keys }; }
-async function request(path, { method = 'GET', body, env = makeEnv(), headers = {} } = {}) {
-  return worker.fetch(new Request(`https://medize.test${path}`, {
-    method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }), env);
-}
+const request = (path, options = {}) => callWorker(options.env ?? makeEnv(), path, options);
 const payload = async (response) => response.json();
 
 test('GET /api/health returns D1 counts and provider-presence booleans only', async () => {
-  const env = makeEnv({ ['GROQ_API_KEY']: 'g', ['GEMINI_API_KEY']: '', ['OPENROUTER_API_KEY']: 'o' });
+  const env = makeEnv({ GROQ_API_KEY: 'groq-secret-value', GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'o' });
   const response = await request('/api/health', { env });
   const body = await payload(response);
   assert.equal(response.status, 200);
   assert.equal(body.status, 'ok');
   assert.equal(body.db, 'ready');
-  assert.deepEqual(body.counts, { schemes: 2, facilities: 2, states: 2 });
+  assert.deepEqual(body.counts, { schemes: 2, facilities: 3, states: 3 });
   assert.deepEqual(body.providers, { groq: true, gemini: false, openrouter: true });
-  assert.ok(!JSON.stringify(body).includes('groq-secret'));
+  assert.ok(!JSON.stringify(body).includes('groq-secret-value'));
+});
+
+test('GET /api/health reports degraded when D1 is unavailable', async () => {
+  const broken = { DB: { prepare() { throw new Error('no database'); } } };
+  const response = await request('/api/health', { env: broken });
+  const body = await payload(response);
+  assert.equal(response.status, 503);
+  assert.equal(body.db, 'unavailable');
+  assert.equal(body.status, 'degraded');
 });
 
 test('GET /api/states returns state names and facility/scheme counts', async () => {
   const body = await payload(await request('/api/states'));
-  assert.equal(body.items.length, 2);
-  assert.deepEqual(body.items[0], { code: 'KA', nameEn: 'Karnataka', nameHi: 'कर्नाटक', facilityCount: 1, schemeCount: 1 });
+  assert.deepEqual(body.items.map((item) => item.code), ['CG', 'KA', 'UP']);
+  assert.deepEqual(body.items[1], { code: 'KA', nameEn: 'Karnataka', nameHi: 'कर्नाटक', facilityCount: 1, schemeCount: 1 });
 });
 
 test('GET /api/schemes supports state, level, category and q filters with camelCase mapping', async () => {
   const all = await payload(await request('/api/schemes'));
   assert.equal(all.items.length, 2);
   assert.deepEqual(all.items[0].documents, JSON.parse(docs));
+  assert.equal(all.items[0].nameEn, 'Ayushman Bharat PM-JAY');
   assert.equal((await payload(await request('/api/schemes?state=KA'))).items[0].code, 'ARK_KA');
   assert.equal((await payload(await request('/api/schemes?level=central'))).items[0].code, 'PMJAY');
   assert.equal((await payload(await request('/api/schemes?category=state'))).items.length, 1);
@@ -122,21 +62,32 @@ test('GET /api/schemes supports state, level, category and q filters with camelC
 });
 
 test('GET /api/facilities filters and paginates, parses JSON arrays and normalizes hospital alias', async () => {
-  const allResponse = await request('/api/facilities?limit=1&offset=0');
-  const all = await payload(allResponse);
-  assert.equal(all.total, 2);
+  const all = await payload(await request('/api/facilities?limit=1&offset=0'));
+  assert.equal(all.total, 3);
   assert.equal(all.items.length, 1);
+  assert.equal(all.items[0].id, 'fac-ka');
   assert.equal(all.items[0].facilityType, 'hospital');
   assert.deepEqual(all.items[0].schemeCodes, ['ARK_KA', 'PMJAY']);
   assert.deepEqual(all.items[0].documents, JSON.parse(docs));
   assert.equal((await payload(await request('/api/facilities?state=KA&type=empanelled_hospital'))).total, 1);
   assert.equal((await payload(await request('/api/facilities?type=jan_aushadhi'))).items[0].id, 'fac-up');
-  assert.equal((await payload(await request('/api/facilities?scheme=PMJAY'))).items[0].id, 'fac-ka');
+  assert.equal((await payload(await request('/api/facilities?scheme=PMJAY'))).total, 2);
   assert.equal((await payload(await request('/api/facilities?q=Lucknow'))).items[0].id, 'fac-up');
+});
+
+test('GET /api/facilities?level=state returns only facilities linked to a state-level scheme', async () => {
+  const state = await payload(await request('/api/facilities?level=state'));
+  assert.deepEqual(state.items.map((item) => item.id), ['fac-ka']);
+  const central = await payload(await request('/api/facilities?level=central'));
+  assert.deepEqual(central.items.map((item) => item.id), ['fac-ka', 'fac-cg']);
+  const bad = await request('/api/facilities?level=district');
+  assert.equal(bad.status, 400);
+  assert.equal((await payload(bad)).code, 'invalid_level');
 });
 
 test('single item routes return full records and JSON 404 errors', async () => {
   assert.equal((await payload(await request('/api/schemes/PMJAY'))).nameEn, 'Ayushman Bharat PM-JAY');
+  assert.equal((await payload(await request('/api/schemes/ARK_KA'))).code, 'ARK_KA');
   assert.equal((await payload(await request('/api/facilities/fac-ka'))).addressEn, 'MG Road');
   for (const path of ['/api/schemes/missing', '/api/facilities/missing']) {
     const response = await request(path);
@@ -154,7 +105,7 @@ test('OPTIONS and API errors include CORS and clean JSON responses', async () =>
   assert.equal((await payload(badMethod)).code, 'method_not_allowed');
   const badType = await request('/api/facilities?type=unknown');
   assert.equal(badType.status, 400);
-  const badBody = await worker.fetch(new Request('https://medize.test/api/assist', { method: 'POST', body: '{', headers: { 'content-type': 'application/json' } }), makeEnv());
+  const badBody = await request('/api/assist', { method: 'POST', body: '{' });
   assert.equal(badBody.status, 400);
   assert.equal(badBody.headers.get('access-control-allow-origin'), '*');
 });
@@ -171,7 +122,7 @@ test('POST /api/assist fails over in provider priority order and returns bilingu
   };
   const body = await payload(await request('/api/assist', {
     method: 'POST', body: { query: 'What documents are needed?', state: 'KA', schemeCode: 'ARK_KA', lang: 'hi' },
-    env: makeEnv({ ['GROQ_API_KEY']: 'g', ['GEMINI_API_KEY']: 'm', ['OPENROUTER_API_KEY']: 'o' }),
+    env: makeEnv({ GROQ_API_KEY: 'g', GEMINI_API_KEY: 'm', OPENROUTER_API_KEY: 'o' }),
   }));
   assert.deepEqual(tried, ['api.groq.com', 'generativelanguage.googleapis.com', 'openrouter.ai']);
   assert.equal(body.answerEn, 'Bring Aadhaar.');
@@ -179,6 +130,7 @@ test('POST /api/assist fails over in provider priority order and returns bilingu
   assert.equal(body.providerUsed, 'openrouter');
   assert.equal(body.fallbackUsed, false);
   assert.deepEqual(body.matchedSchemes, ['ARK_KA']);
+  assert.deepEqual(body.matchedFacilities, ['fac-ka']);
 });
 
 test('POST /api/assist uses deterministic grounded offline guidance when providers are absent or fail', async (t) => {
@@ -197,15 +149,49 @@ test('POST /api/assist uses deterministic grounded offline guidance when provide
   globalThis.fetch = async (url) => { order.push(new URL(url).hostname); return new Response('failed', { status: 500 }); };
   const failed = await payload(await request('/api/assist', {
     method: 'POST', body: { query: 'eligibility', schemeCode: 'ARK_KA', state: 'KA' },
-    env: makeEnv({ ['GROQ_API_KEY']: 'g', ['GEMINI_API_KEY']: 'm', ['OPENROUTER_API_KEY']: 'o' }),
+    env: makeEnv({ GROQ_API_KEY: 'g', GEMINI_API_KEY: 'm', OPENROUTER_API_KEY: 'o' }),
   }));
   assert.deepEqual(order, ['api.groq.com', 'generativelanguage.googleapis.com', 'openrouter.ai']);
   assert.equal(failed.fallbackUsed, true);
   assert.match(failed.answerEn, /Karnataka residents/);
 });
 
+test('assist grounds natural-language questions on keywords instead of the whole sentence', async () => {
+  const body = await payload(await request('/api/assist', {
+    method: 'POST', body: { query: 'What documents are needed for Arogya Karnataka?' },
+  }));
+  assert.deepEqual(body.matchedSchemes, ['ARK_KA']);
+  assert.match(body.answerEn, /Arogya Karnataka/);
+});
+
+test('assist relaxes to the structured filters when no keyword matches the catalog', async () => {
+  const body = await payload(await request('/api/assist', {
+    method: 'POST', body: { query: 'my back hurts badly', state: 'KA' },
+  }));
+  assert.deepEqual(body.matchedSchemes, ['PMJAY', 'ARK_KA']);
+  assert.deepEqual(body.matchedFacilities, ['fac-ka']);
+});
+
+test('assist never returns an arbitrary catalog slice when there is no context and no keyword match', async () => {
+  const body = await payload(await request('/api/assist', { method: 'POST', body: { query: 'zzqx lorem' } }));
+  assert.deepEqual(body.matchedSchemes, []);
+  assert.deepEqual(body.matchedFacilities, []);
+  assert.equal(body.fallbackUsed, true);
+  assert.match(body.answerEn, /No matching scheme record/);
+});
+
+test('assist validates context fields and treats empty strings as no filter', async () => {
+  const wrongType = await request('/api/assist', { method: 'POST', body: { query: 'help', schemeCode: 42 } });
+  assert.equal(wrongType.status, 400);
+  assert.equal((await payload(wrongType)).code, 'invalid_context');
+  const empty = await payload(await request('/api/assist', {
+    method: 'POST', body: { query: 'Ayushman', state: '', type: '', schemeCode: '' },
+  }));
+  assert.ok(empty.matchedSchemes.includes('PMJAY'));
+});
+
 test('assist rejects invalid language and emits no configured secret values', async () => {
-  const env = makeEnv({ ['GROQ_API_KEY']: 'groq-value-not-for-output' });
+  const env = makeEnv({ GROQ_API_KEY: 'groq-value-not-for-output' });
   const response = await request('/api/assist', { method: 'POST', body: { query: 'help', lang: 'fr' }, env });
   assert.equal(response.status, 400);
   const health = await payload(await request('/api/health', { env }));

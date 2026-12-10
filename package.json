@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:api": "wrangler dev",
+    "dev:api": "wrangler dev --ip 127.0.0.1 --port 8787",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
@@ -17,7 +17,9 @@
     "db:seed": "node scripts/scrape_seed.mjs",
     "db:check": "node scripts/scrape_seed.mjs --check",
     "db:sql-check": "node scripts/check_sql.mjs",
-    "gate": "bash scripts/gate.sh"
+    "gate": "bash scripts/gate.sh",
+    "db:local": "bash scripts/d1_local.sh",
+    "gen:fallback": "node scripts/gen_fallback.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -29,6 +31,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.21.5",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "wrangler": "^3.91.0"

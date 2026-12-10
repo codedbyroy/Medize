@@ -9,7 +9,15 @@ import type { FacilityRow, SchemeRow } from '../../shared/types';
 
 type Lang = 'en' | 'hi';
 type Provider = 'groq' | 'gemini' | 'openrouter';
-export type AssistInput = { query: string; state?: string; type?: string; schemeCode?: string; lang?: Lang };
+export type AssistInput = {
+  query: string; state?: string; type?: string; schemeCode?: string; lang?: Lang;
+  /**
+   * The visitor picked the "State Schemes" filter. The UI sends the active state
+   * alongside it, so the Worker resolves the scope to that state's own scheme(s)
+   * instead of guessing a central scheme.
+   */
+  schemeScope?: 'state';
+};
 type ProviderConfig = { name: Provider; key: string; model: string };
 type Grounding = { schemes: SchemeRow[]; facilities: FacilityRow[] };
 
@@ -27,6 +35,47 @@ const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'what', 'which', 'who', 'how', 'can', 'are', 'does', 'is', 'need',
   'needed', 'this', 'that', 'from', 'about', 'please', 'help', 'want', 'get', 'you', 'your', 'my',
 ]);
+
+/** Lower-case phrases visitors type that identify one catalog scheme. */
+const SCHEME_QUERY_TOKENS: Record<string, string> = {
+  aarogyasri: 'AAROGYASRI_TS',
+  'aarogyasri (ts)': 'AAROGYASRI_TS',
+  'aarogyasri ts': 'AAROGYASRI_TS',
+  arogyasri: 'AAROGYASRI_TS',
+  'arogya karnataka': 'ARK_KA',
+  'aarogya karnataka': 'ARK_KA',
+  'ab-ark': 'ARK_KA',
+  'ark_ka': 'ARK_KA',
+  'karunya': 'KASP_KL',
+  'kasp': 'KASP_KL',
+  'cmchis': 'CMCHIS_TN',
+  'tamil nadu chief minister': 'CMCHIS_TN',
+  'mj pjay': 'MJPJAY_MH',
+  'mjpjay': 'MJPJAY_MH',
+  'maharashtra jan arogya': 'MJPJAY_MH',
+  'bsky': 'BSKY_OD',
+  'swasthya sathi': 'SWASTHYA_SATHI_WB',
+  'chiranjeevi': 'CHIRANJEEVI_RJ',
+  'himcare': 'HIMCARE_HP',
+  'him care': 'HIMCARE_HP',
+  'sarbat sehat': 'SARBAT_PB',
+  'mukhyamantri amrutum': 'MMJAY_GJ',
+  'mmjay': 'MMJAY_GJ',
+  'chirayu': 'CHIRAYU_HR',
+  'ujjwala': 'UJJWALA_UP',
+  'atal amrit': 'ATAL_AMRIT_AS',
+  'farishte': 'FARISHTE_DL',
+  'sehat': 'SEHAT_JK',
+  'ddssy': 'DDSSY_GA',
+  'deendayal swasthya': 'DDSSY_GA',
+  'pm-jay': 'PMJAY',
+  'pmjay': 'PMJAY',
+  'ayushman bharat': 'PMJAY',
+  'ayushman': 'PMJAY',
+  cghs: 'CGHS',
+  echs: 'ECHS',
+  esic: 'ESIC',
+};
 
 function configs(env: Env): ProviderConfig[] {
   const result: ProviderConfig[] = [];
@@ -72,11 +121,16 @@ const FACILITY_SELECT = `SELECT id, name_en, name_hi, facility_type, state_code,
  * Schemes matching the structured context (scheme code, or state + central) and,
  * when `terms` is non-empty, any keyword term.
  */
-async function querySchemes(env: Env, input: AssistInput, terms: string[]): Promise<SchemeRow[]> {
+async function querySchemes(env: Env, input: AssistInput, terms: string[], options: { stateOnly?: boolean; includeCentral?: boolean } = {}): Promise<SchemeRow[]> {
   const clauses: string[] = [];
   const binds: string[] = [];
   if (input.schemeCode) { clauses.push('code = ?'); binds.push(input.schemeCode); }
-  else if (input.state) { clauses.push('(state_code = ? OR state_code IS NULL)'); binds.push(input.state); }
+  else if (input.state) {
+    const includeCentral = options.includeCentral ?? true;
+    if (options.stateOnly) { clauses.push('state_code = ?'); binds.push(input.state); }
+    else if (includeCentral) { clauses.push('(state_code = ? OR state_code IS NULL)'); binds.push(input.state); }
+    else { clauses.push('state_code = ?'); binds.push(input.state); }
+  }
   if (terms.length) {
     const text = termClause(SCHEME_TEXT_COLUMNS, terms);
     clauses.push(text.sql); binds.push(...text.binds);
@@ -86,8 +140,35 @@ async function querySchemes(env: Env, input: AssistInput, terms: string[]): Prom
   return result.results;
 }
 
-/** Facilities matching state / type / scheme and, when `terms` is non-empty, any keyword term. */
-async function queryFacilities(env: Env, input: AssistInput, terms: string[]): Promise<FacilityRow[]> {
+/** Scheme tokens from a free-text question that name a catalog scheme ("Aarogyasri", "PM-JAY"). */
+export function schemeTokens(query: string): string[] {
+  const lower = query.toLowerCase();
+  const tokens: string[] = [];
+  for (const [needle, code] of Object.entries(SCHEME_QUERY_TOKENS)) {
+    if (lower.includes(needle)) tokens.push(code);
+  }
+  return [...new Set(tokens)];
+}
+
+/** Ranks rows: explicit scheme code first, then a scheme named in the question. */
+function rankSchemes(rows: SchemeRow[], input: AssistInput, requested: string[]): SchemeRow[] {
+  const score = (row: SchemeRow) => {
+    let value = 0;
+    if (input.schemeCode && row.code === input.schemeCode) value += 16;
+    if (requested.includes(row.code)) value += 4;
+    return value;
+  };
+  // Stable sort: rows with equal relevance keep the catalog's level/code order.
+  return [...rows].sort((a, b) => score(b) - score(a));
+}
+
+/**
+ * Facilities matching state / type / scheme and, when `terms` is non-empty, any
+ * keyword term. A facility is never taken from another state when the visitor
+ * asked for a specific one — an answer naming a hospital 2,000 km away is worse
+ * than saying "nothing in your state".
+ */
+async function queryFacilities(env: Env, input: AssistInput, terms: string[], schemeCode?: string): Promise<FacilityRow[]> {
   const clauses: string[] = [];
   const binds: string[] = [];
   if (input.state) { clauses.push('state_code = ?'); binds.push(input.state); }
@@ -95,9 +176,10 @@ async function queryFacilities(env: Env, input: AssistInput, terms: string[]): P
     const type = input.type === 'empanelled_hospital' ? 'hospital' : input.type;
     if (FACILITY_TYPES.includes(type)) { clauses.push('facility_type = ?'); binds.push(type); }
   }
-  if (input.schemeCode) {
+  const scheme = schemeCode ?? input.schemeCode;
+  if (scheme) {
     clauses.push('EXISTS (SELECT 1 FROM json_each(facilities.scheme_codes_json) AS sc WHERE sc.value = ?)');
-    binds.push(input.schemeCode);
+    binds.push(scheme);
   }
   if (terms.length) {
     const text = termClause(FACILITY_TEXT_COLUMNS, terms);
@@ -114,17 +196,35 @@ async function queryFacilities(env: Env, input: AssistInput, terms: string[]): P
  * carry?"), so when no row contains a keyword we relax to the structured filters
  * alone, and only if the visitor supplied at least one filter; never return an
  * arbitrary slice of the catalog.
+ *
+ * Scheme precedence: explicit scheme code → scheme named in the question →
+ * the state's own scheme when the "State Schemes" scope is active → state +
+ * central schemes.
  */
 async function getGrounding(env: Env, input: AssistInput): Promise<Grounding> {
   const terms = searchTerms(input.query);
-  const hasSchemeContext = Boolean(input.schemeCode || input.state);
-  const hasFacilityContext = Boolean(input.state || input.type || input.schemeCode);
+  const named = schemeTokens(input.query);
+  const stateScope = input.schemeScope === 'state';
+  const wanted = input.schemeCode ?? (named[0] && !stateScope ? named[0] : undefined);
+  const scoped = wanted ? { ...input, schemeCode: wanted } : input;
 
-  let schemes = await querySchemes(env, input, terms);
-  if (!schemes.length && terms.length && hasSchemeContext) schemes = await querySchemes(env, input, []);
+  const hasSchemeContext = Boolean(scoped.schemeCode || scoped.state);
+  const hasFacilityContext = Boolean(scoped.state || scoped.type || scoped.schemeCode);
 
-  let facilities = await queryFacilities(env, input, terms);
-  if (!facilities.length && terms.length && hasFacilityContext) facilities = await queryFacilities(env, input, []);
+  let schemes = rankSchemes(await querySchemes(env, scoped, terms, { stateOnly: stateScope }), scoped, named);
+  if (!schemes.length && terms.length && hasSchemeContext) {
+    schemes = rankSchemes(await querySchemes(env, scoped, [], { stateOnly: stateScope }), scoped, named);
+  }
+  if (!schemes.length && stateScope && scoped.state) {
+    // State scope with no keyword match: the state's own schemes are the answer.
+    schemes = await querySchemes(env, { ...scoped, schemeCode: undefined }, [], { stateOnly: true });
+  }
+
+  const primaryScheme = schemes[0]?.code;
+  // Prefer facilities linked to the scheme being explained; fall back to the
+  // state/type filter only inside the same state.
+  let facilities = await queryFacilities(env, scoped, terms, primaryScheme);
+  if (!facilities.length && terms.length && hasFacilityContext) facilities = await queryFacilities(env, scoped, [], primaryScheme);
 
   return { schemes, facilities };
 }
@@ -145,6 +245,32 @@ function groundingText(grounding: Grounding) {
   });
 }
 
+/**
+ * Display names for seeded cities in Hindi. The Worker never transliterates:
+ * an unknown city keeps its official English name rather than a guess.
+ */
+const CITY_HI: Record<string, string> = {
+  Mumbai: 'मुंबई', Pune: 'पुणे', Nagpur: 'नागपुर', Bengaluru: 'बेंगलुरु', Mysuru: 'मैसूरु',
+  Hubballi: 'हुब्बल्ली', Kalaburagi: 'कलबुर्गी', Chennai: 'चेन्नई', Coimbatore: 'कोयंबटूर',
+  Madurai: 'मदुरै', Hyderabad: 'हैदराबाद', Secunderabad: 'सिकंदराबाद', Warangal: 'वारंगल',
+  Kolkata: 'कोलकाता', Patna: 'पटना', Lucknow: 'लखनऊ', Varanasi: 'वाराणसी', Jaipur: 'जयपुर',
+  Bhopal: 'भोपाल', Indore: 'इंदौर', Delhi: 'दिल्ली', 'New Delhi': 'नई दिल्ली',
+  Thiruvananthapuram: 'तिरुवनंतपुरम', Kozhikode: 'कोझिकोड', Kochi: 'कोच्चि',
+  Ahmedabad: 'अहमदाबाद', Bhubaneswar: 'भुवनेश्वर', Guwahati: 'गुवाहाटी',
+};
+
+/** Hindi label for a city when it is a seeded city, otherwise the English name. */
+export function displayCityHi(city: string | null | undefined): string {
+  if (!city) return '';
+  return CITY_HI[city] ?? city;
+}
+
+/**
+ * The deterministic, catalog-grounded answer. It only ever states what the
+ * catalog holds: no invented phone numbers, no facility borrowed from another
+ * state, and an explicit "nothing found here" when the requested state has no
+ * match.
+ */
 function offlineAnswer(input: AssistInput, grounding: Grounding) {
   const scheme = grounding.schemes.find((item) => !input.schemeCode || item.code === input.schemeCode) ?? grounding.schemes[0];
   // Prefer a facility actually linked to the scheme being explained, then a hospital
@@ -164,23 +290,61 @@ function offlineAnswer(input: AssistInput, grounding: Grounding) {
     const requiredEn = docs.filter((d) => d.required).map((d) => d.en).filter(Boolean);
     const requiredHi = docs.filter((d) => d.required).map((d) => d.hi).filter(Boolean);
     if (requiredEn.length) en.push(`Carry these required documents: ${requiredEn.join('; ')}.`);
-    if (requiredHi.length) hi.push(`ये आवश्यक दस्तावेज़ साथ रखें: ${requiredHi.join('؛ ')}।`);
+    if (requiredHi.length) hi.push(`ये आवश्यक दस्तावेज़ साथ रखें: ${requiredHi.join('; ')}।`);
+    // Only the scheme's own published helpline is ever quoted.
     if (scheme.helpline) { en.push(`For current eligibility confirmation, call ${scheme.helpline}.`); hi.push(`पात्रता की पुष्टि के लिए ${scheme.helpline} पर कॉल करें।`); }
   } else {
     en.push('No matching scheme record was found in the available catalog. Check with your state health department or the official scheme portal.');
     hi.push('उपलब्ध सूची में कोई मेल खाती योजना नहीं मिली। अपने राज्य के स्वास्थ्य विभाग या आधिकारिक योजना पोर्टल से पुष्टि करें।');
   }
   if (facility) {
-    en.push(`Matching facility: ${facility.name_en}${facility.city ? `, ${facility.city}` : ''}${facility.phone ? `; phone ${facility.phone}` : ''}.`);
-    hi.push(`संबंधित केंद्र: ${facility.name_hi}${facility.city ? `, ${facility.city}` : ''}${facility.phone ? `; फोन ${facility.phone}` : ''}।`);
+    const cityEn = facility.city ? `, ${facility.city}` : '';
+    const cityHi = facility.city ? `, ${displayCityHi(facility.city)}` : '';
+    // A facility phone is only quoted when the catalog carries a published number.
+    const phoneEn = facility.phone ? `; phone ${facility.phone}` : '';
+    const phoneHi = facility.phone ? `; फोन ${facility.phone}` : '';
+    en.push(`Matching facility: ${facility.name_en}${cityEn}${phoneEn}.`);
+    hi.push(`संबंधित केंद्र: ${facility.name_hi}${cityHi}${phoneHi}।`);
+    if (!facility.phone) {
+      const helpline = facility.helpline;
+      en.push(helpline
+        ? `Call ${helpline} to confirm timings and availability.`
+        : 'No verified phone number is listed for this facility; confirm timings via 104 or the official portal.');
+      hi.push(helpline
+        ? `समय एवं उपलब्धता की पुष्टि के लिए ${helpline} पर कॉल करें।`
+        : 'इस केंद्र का सत्यापित फ़ोन नंबर उपलब्ध नहीं है; समय की पुष्टि 104 या आधिकारिक पोर्टल से करें।');
+    }
+  } else if (input.state) {
+    // Honest empty state: never substitute a facility from another state.
+    en.push(`No matching facility is listed in the selected state. Call 104 (state health helpline) or 108 (ambulance) for help near you, or check the official portal.`);
+    hi.push(`चयनित राज्य में कोई मेल खाता केंद्र सूचीबद्ध नहीं है। अपने नज़दीकी सहायता के लिए 104 (राज्य स्वास्थ्य हेल्पलाइन) या 108 (एम्बुलेंस) पर कॉल करें, या आधिकारिक पोर्टल देखें।`);
   }
   en.push('Eligibility is indicative; final approval depends on official records and scheme rules.');
   hi.push('यह पात्रता जानकारी केवल मार्गदर्शन है; अंतिम स्वीकृति आधिकारिक रिकॉर्ड और योजना नियमों पर निर्भर है।');
   return { answerEn: en.join(' '), answerHi: hi.join(' ') };
 }
 
+/** Model answers may not introduce phone numbers the catalog does not hold. */
+function stripUnverifiedPhones(answer: { answerEn: string; answerHi: string }, grounding: Grounding) {
+  const allowed = new Set<string>();
+  for (const row of grounding.facilities) if (row.phone) allowed.add(row.phone.replace(/\D/g, ''));
+  for (const row of grounding.schemes) if (row.helpline) allowed.add(row.helpline.replace(/\D/g, ''));
+  for (const number of ['108', '112', '102', '104', '14555', '14416', '181', '1098', '1078']) allowed.add(number);
+  // Landline-with-STD (e.g. 0471-2528300) and 10-digit mobiles are the risky shapes.
+  const scrub = (text: string) => text.replace(/(?:\+?91[\s-]?)?(0\d{2,4}[\s-]?\d{6,8}|\b[6-9]\d{4}[\s-]?\d{5}\b)/g, (match) => {
+    const digits = match.replace(/\D/g, '').replace(/^91/, '');
+    return allowed.has(digits) || allowed.has(digits.replace(/^0/, '')) ? match : 'the verified helpline (104 / 14555)';
+  });
+  return { answerEn: scrub(answer.answerEn), answerHi: scrub(answer.answerHi) };
+}
+
 function promptFor(input: AssistInput, grounding: string) {
-  return `You are Medize, a careful Indian public health-scheme guide. Answer the user's query in both English and Hindi. Ground every scheme, eligibility, document, and facility claim only in the supplied catalog JSON. If it does not contain an answer, say so and suggest official verification. Do not make eligibility decisions. Return only a JSON object with string fields answerEn and answerHi.\nUser query: ${input.query}\nPreferred language: ${input.lang ?? 'en'}\nCatalog JSON: ${grounding}`;
+  const scope = [
+    input.state ? `Visitor's state/UT code: ${input.state} (never name a facility, hospital or city outside it).` : null,
+    input.schemeCode ? `Scheme in focus: ${input.schemeCode}.` : null,
+    input.schemeScope === 'state' ? 'The visitor filtered for the state\'s own scheme(s); answer about those, not a central scheme.' : null,
+  ].filter(Boolean).join(' ');
+  return `You are Medize, a careful Indian public health-scheme guide. Answer the user's query in both English and Hindi. Ground every scheme, eligibility, document, and facility claim only in the supplied catalog JSON. If it does not contain an answer, say so and suggest official verification. Do not make eligibility decisions. Never invent, guess or reformat a phone number: quote a phone number only if it appears verbatim in the catalog JSON, otherwise say the number is unverified and point to 104 / 14555 / 108. Never describe a facility as open 24x7 unless the catalog marks it so. ${scope} Return only a JSON object with string fields answerEn and answerHi.\nUser query: ${input.query}\nPreferred language: ${input.lang ?? 'en'}\nCatalog JSON: ${grounding}`;
 }
 
 async function providerText(config: ProviderConfig, prompt: string): Promise<string> {
@@ -234,8 +398,9 @@ export async function assist(env: Env, input: AssistInput) {
     activeCalls[config.name] += 1;
     try {
       const raw = await providerText(config, promptFor(input, context));
-      const answer = parseAnswer(raw);
-      if (!answer) continue;
+      const parsed = parseAnswer(raw);
+      if (!parsed) continue;
+      const answer = stripUnverifiedPhones(parsed, grounding);
       return { ...answer, providerUsed: config.name, fallbackUsed: false, ...matched };
     } catch {
       // Rate limits, timeouts, transport errors and server errors all fail over.

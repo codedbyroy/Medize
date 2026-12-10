@@ -7,7 +7,10 @@
  * db/seed.sql is built from (scripts/scrape_seed.mjs):
  *   - all scheme programmes (4 central + every state scheme),
  *   - per state/UT: one empanelled hospital (preferring one linked to a state
- *     scheme), one Jan Aushadhi Kendra and one blood bank,
+ *     scheme) plus every hospital linked to a central scheme this state is the
+ *     only source of (ECHS / CGHS / ESIC), one Jan Aushadhi Kendra, one blood
+ *     bank and every state-owned emergency helpline (108 / 104) — so an offline
+ *     `?state=KL&scheme=ECHS` and `?state=BR&type=helpline` still answer (P3/P8),
  *   - the national helplines.
  * So the offline view covers every state, all four facility types and both
  * scheme levels, and it cannot drift from the database contents.
@@ -25,6 +28,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT_FILE = path.join(ROOT, 'src', 'data', 'catalog.ts');
 
 const PER_STATE_TYPES = ['hospital', 'jan_aushadhi', 'blood_bank'];
+/** Central schemes whose empanelment list differs per state — kept offline per state. */
+const CENTRAL_LINKED_SCHEMES = ['ECHS', 'CGHS', 'ESIC'];
+/** State-owned emergency helplines: included for every state (all of them, not one sample). */
+const PER_STATE_HELPLINES = 'helpline';
 
 /** Fields of the API `Scheme` contract (see shared/types.ts); the seed may carry extras. */
 const SCHEME_FIELDS = [
@@ -53,8 +60,17 @@ export function selectFallback(catalog) {
       const linked = type === 'hospital'
         ? candidates.find((f) => f.schemeCodes.some((c) => stateSchemeCodes.has(c)))
         : undefined;
-      selected.push(linked ?? candidates[0]);
+      const primary = linked ?? candidates[0];
+      selected.push(primary);
+      if (type === 'hospital') {
+        // Central-scheme empanelment is per-state, so the offline catalogue keeps
+        // every other hospital that carries ECHS / CGHS / ESIC in this state.
+        selected.push(...candidates.filter((f) => f !== primary
+          && f.schemeCodes.some((code) => CENTRAL_LINKED_SCHEMES.includes(code))));
+      }
     }
+    // Every state-emergency helpline for the state (108 ambulance, 104 health line).
+    selected.push(...inState.filter((f) => f.facilityType === PER_STATE_HELPLINES));
   }
   const nationalHelplines = facilities.filter((f) => f.stateCode === 'IN');
   const fallbackFacilities = [...selected, ...nationalHelplines];

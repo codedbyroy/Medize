@@ -9,12 +9,15 @@ import {
   renderSeedSql,
   slugify,
   sqlStr,
-  normalizePhone,
+  verifiedPhone,
   normalizeStateCode,
   parseChecklist,
 } from '../scripts/scrape_seed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Hospital ids whose round-the-clock service is published by the facility itself. */
+const VERIFIED_24X7 = {};
 
 test('normalizer: slugify is stable and url-safe', () => {
   assert.equal(slugify('King George’s Medical University, Lucknow'), 'king-george-s-medical-university-lucknow');
@@ -28,12 +31,11 @@ test('normalizer: sqlStr escapes quotes and handles null', () => {
   assert.equal(sqlStr('plain'), "'plain'");
 });
 
-test('normalizer: phone numbers are deterministic and well-formed', () => {
-  const a = normalizePhone('080', 'fac_ka_hospital_victoria-hospital');
-  const b = normalizePhone('080', 'fac_ka_hospital_victoria-hospital');
-  assert.equal(a, b, 'same seed must produce the same number');
-  assert.match(a, /^080-\d{8}$/);
-  assert.notEqual(a, normalizePhone('080', 'other-seed'));
+test('phones: only published numbers are used, never a synthesized one', () => {
+  assert.equal(verifiedPhone('fac_ka_hospital_victoria-hospital'), null, 'unverified hospital has no phone');
+  assert.equal(verifiedPhone('fac_kl_hospital_military-hospital-pangode-echs-thiruvananthapuram'), null);
+  const published = verifiedPhone('fac_kl_hospital_government-medical-college-thiruvananthapuram');
+  assert.match(published, /^0\d{2,4}-\d{6,8}$/, 'published number is a well-formed landline');
 });
 
 test('normalizer: state codes are canonical uppercase', () => {
@@ -112,6 +114,41 @@ test('catalog: hospitals are cashless, 24x7-flagged and scheme-linked', () => {
   }
 });
 
+test('data honesty: no invented facility phones and no unverified 24x7 claims', () => {
+  const { facilities } = buildCatalog();
+  for (const f of facilities) {
+    if (f.phone === null) continue;
+    assert.equal(f.phone, verifiedPhone(f.id), `${f.id} carries a phone that is not a published number`);
+    assert.match(f.phone, /^0\d{2,4}-\d{6,8}$/, `${f.id} phone is malformed`);
+  }
+  // Only helplines (statewide 24x7 emergency lines) and explicitly verified
+  // hospitals may claim round-the-clock service.
+  const verified24x7 = { emergencyService: ['helpline'] };
+  for (const f of facilities) {
+    if (!f.is24x7) continue;
+    const allowed = verified24x7.emergencyService.includes(f.facilityType)
+      || Object.keys(VERIFIED_24X7).includes(f.id);
+    assert.ok(allowed, `${f.id} is flagged 24x7 without verification`);
+  }
+  const bloodBanks = facilities.filter((f) => f.facilityType === 'blood_bank');
+  assert.ok(bloodBanks.length > 0);
+  assert.ok(bloodBanks.every((f) => !f.is24x7), 'blood banks must not claim verified 24x7 opening');
+  // Educational (not operational) facts stay out of the honest address fields.
+  for (const f of facilities) {
+    assert.doesNotMatch(f.addressEn, /\b\d{1,4}\s+(road|street|marg|nagar|lane)\b/i, `${f.id} has a fabricated street address`);
+  }
+});
+
+test('catalog: Kerala has an ECHS-linked hospital alongside its state scheme', () => {
+  const { facilities } = buildCatalog();
+  const keralaEchs = facilities.filter((f) => f.stateCode === 'KL' && f.facilityType === 'hospital'
+    && f.schemeCodes.includes('ECHS'));
+  assert.ok(keralaEchs.length >= 1, 'no ECHS-empanelled hospital in Kerala');
+  for (const f of keralaEchs) {
+    assert.ok(f.schemeCodes.includes('KASP_KL'), `${f.id} lost the Kerala state scheme link`);
+  }
+});
+
 test('seed SQL: deterministic render + matches committed db/seed.sql', () => {
   const catalog = buildCatalog();
   const once = renderSeedSql(catalog);
@@ -131,5 +168,17 @@ test('seed SQL: uses a transaction and only INSERTs into known tables', () => {
   const insertTargets = [...sql.matchAll(/INSERT INTO (\w+)/g)].map((m) => m[1]);
   for (const target of insertTargets) {
     assert.ok(['schemes', 'facilities'].includes(target), `unexpected insert target ${target}`);
+  }
+});
+
+test('catalog: every state carries its own 108 and 104 emergency helplines', () => {
+  const { facilities, states } = buildCatalog();
+  for (const state of states) {
+    const rows = facilities.filter((f) => f.stateCode === state.code && f.facilityType === 'helpline');
+    const numbers = rows.map((row) => row.helpline);
+    assert.ok(numbers.includes('108'), `${state.code} has no 108 helpline`);
+    assert.ok(numbers.includes('104'), `${state.code} has no 104 helpline`);
+    // Helplines are state-wide 24x7 emergency lines — the only 24x7 claim we make.
+    assert.ok(rows.every((row) => row.is24x7), `${state.code} helplines should be 24x7`);
   }
 });

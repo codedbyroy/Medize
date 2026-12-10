@@ -6,7 +6,7 @@
 #   ./scripts/d1_local.sh                      # throwaway state dir (default)
 #   MEDIZE_D1_STATE=.wrangler/state ./scripts/d1_local.sh   # keep state for `npm run dev:api`
 #
-# Exit 0 = schema and seed applied and counts match (22 schemes, 250 facilities).
+# Exit 0 = schema and seed applied and counts match (22 schemes, 251 facilities).
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -37,7 +37,7 @@ COUNTS_JSON="$(run_d1 --command "SELECT (SELECT COUNT(*) FROM schemes) AS scheme
 node -e '
   const parsed = JSON.parse(process.argv[1]);
   const row = parsed[0].results[0];
-  const expected = { schemes: 22, facilities: 250, hospitals: 100 };
+  const expected = { schemes: 22, facilities: 251, hospitals: 101 };
   let ok = true;
   for (const [key, value] of Object.entries(expected)) {
     const status = row[key] === value ? "ok" : "MISMATCH";

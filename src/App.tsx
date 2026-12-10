@@ -19,12 +19,14 @@ import {
   parseFilters,
   schemeCodeOf,
   schemeMatches,
+  schemeScopeOf,
   serializeFilters,
   stateSchemeCodes,
   type Filters,
   type Lang,
 } from './lib/filters';
-import { facilityTypeLabel, ui } from './i18n/strings';
+import { cityLabel, facilityTypeLabel, ui } from './i18n/strings';
+import { callableNumber } from './lib/links';
 import { AssistPanel, type AssistState } from './components/AssistPanel';
 import { DetailsDialog, type DetailItem } from './components/DetailsDialog';
 
@@ -38,6 +40,27 @@ type Catalogue = typeof import('./data/catalog');
 interface StateChoice { code: string; nameEn: string; nameHi: string }
 
 const isFacility = (item: DetailItem): item is Facility => 'facilityType' in item;
+
+/**
+ * The single call to action on a compact card. A helpline is actionable, so it
+ * dials its verified number; everything else opens the details dialog.
+ */
+function CardAction({ facility, label, callLabel, onOpen }: {
+  facility: Facility;
+  label: string;
+  callLabel: (number: string) => string;
+  onOpen: () => void;
+}) {
+  const number = callableNumber(facility);
+  if (facility.facilityType === 'helpline' && number) {
+    return (
+      <a className="primary cta" href={`tel:${number}`} aria-label={`${callLabel(number)} — ${facility.nameEn}`}>
+        ☎ {callLabel(number)}
+      </a>
+    );
+  }
+  return <button className="primary" onClick={onOpen}>{label}</button>;
+}
 
 function useDebounced<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -68,6 +91,10 @@ export default function App() {
   const [questionError, setQuestionError] = useState(false);
   const [assist, setAssist] = useState<AssistState | null>(null);
   const assistSeq = useRef(0);
+  // Mobile-only disclosure: secondary filters and the AI helper stay collapsed so
+  // the state picker and the first result card are visible without scrolling.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [assistOpen, setAssistOpen] = useState(false);
 
   const lang = filters.lang;
   const t = ui[lang];
@@ -94,8 +121,11 @@ export default function App() {
 
   useEffect(() => {
     const query = serializeFilters(filters);
-    const next = `${location.pathname}${query ? `?${query}` : ''}`;
-    if (next !== `${location.pathname}${location.search}`) history.replaceState(null, '', next);
+    // `location.pathname` can be an empty string on some file-served origins, so
+    // normalise it before handing the URL to history.replaceState.
+    const base = location.pathname || '/';
+    const next = `${base}${query ? `?${query}` : ''}`;
+    if (next !== `${base}${location.search}`) history.replaceState(null, '', next);
   }, [filters]);
 
   useEffect(() => {
@@ -201,23 +231,29 @@ export default function App() {
       state: filters.state,
       type: filters.type,
       schemeCode: schemeCodeOf(filters),
+      schemeScope: schemeScopeOf(filters),
     }));
   };
 
   const askAboutItem = (item: DetailItem) => {
+    // The active state filter always wins: a national scheme (ECHS, CGHS, ESIC,
+    // PM-JAY) has no state of its own, and answering with a facility from another
+    // state is exactly the failure this context prevents.
+    const activeState = filters.state || undefined;
     const request = isFacility(item)
       ? buildAssistRequest({
         question: `Eligibility and documents for ${item.nameEn}`,
         lang,
-        state: item.stateCode,
+        state: activeState ?? item.stateCode,
         type: item.facilityType,
         schemeCode: item.schemeCodes[0],
       })
       : buildAssistRequest({
         question: `Eligibility, documents and coverage for ${item.nameEn} (${item.code})`,
         lang,
-        state: item.stateCode ?? undefined,
+        state: activeState ?? item.stateCode ?? undefined,
         schemeCode: item.code,
+        schemeScope: schemeScopeOf(filters),
       });
     void runAssist('modal', request);
   };
@@ -251,7 +287,7 @@ export default function App() {
           <strong className="brand">Medize</strong>
           <span className="subtitle">Swasthya Setu · {t.tagline}</span>
         </div>
-        <div className="lang" role="group" aria-label="Language">
+        <div className="lang" role="group" aria-label={t.languageGroup}>
           <button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
           <button aria-pressed={lang === 'hi'} onClick={() => setLang('hi')}>हिन्दी</button>
         </div>
@@ -260,27 +296,16 @@ export default function App() {
       <section className="controls" aria-label={t.filtersLabel}>
         <label className="field">
           <span>{t.state}</span>
-          <select value={filters.state} onChange={(event) => update('state', event.target.value)}>
+          <select aria-label={t.state} value={filters.state} onChange={(event) => update('state', event.target.value)}>
             <option value="">{t.all}</option>
             {sortedStates.map((s) => (
               <option key={s.code} value={s.code}>{lang === 'hi' ? s.nameHi : s.nameEn}</option>
             ))}
           </select>
         </label>
-        <div className="chips" aria-label={t.state}>
-          {QUICK_STATES.map((code) => (
-            <button
-              key={code}
-              className={filters.state === code ? 'selected' : ''}
-              aria-pressed={filters.state === code}
-              onClick={() => update('state', filters.state === code ? '' : code)}
-            >
-              {stateName(code)}
-            </button>
-          ))}
-        </div>
 
-        <div className="field">
+        {/* Facility type stays visible on every viewport: it is a one-tap picker. */}
+        <div className="field facility-field">
           <span>{t.facility}</span>
           <div className="chips">
             {FACILITY_TYPES.map((type) => (
@@ -288,40 +313,67 @@ export default function App() {
                 key={type}
                 className={filters.type === type ? 'selected' : ''}
                 aria-pressed={filters.type === type}
+                aria-label={facilityTypeLabel(type, lang, 'long')}
                 onClick={() => update('type', filters.type === type ? '' : type)}
               >
-                {facilityTypeLabel(type, lang, 'long')}
+                <span className="long-label">{facilityTypeLabel(type, lang, 'long')}</span>
+                <span className="short-label">{facilityTypeLabel(type, lang, 'short')}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="field">
-          <span>{t.scheme}</span>
-          <div className="chips">
-            {schemeChoices.map((code) => (
+        <button
+          type="button"
+          className="more-toggle"
+          aria-expanded={moreOpen}
+          aria-controls="advanced-filters"
+          onClick={() => setMoreOpen((open) => !open)}
+        >
+          {moreOpen ? `▴ ${t.fewerFilters}` : `▾ ${t.moreFilters}`}
+        </button>
+
+        <div id="advanced-filters" className={moreOpen ? 'advanced open' : 'advanced'}>
+          <div className="chips" aria-label={t.state}>
+            {QUICK_STATES.map((code) => (
               <button
                 key={code}
-                className={filters.scheme === code ? 'selected' : ''}
-                aria-pressed={filters.scheme === code}
-                onClick={() => update('scheme', filters.scheme === code ? '' : code)}
+                className={filters.state === code ? 'selected' : ''}
+                aria-pressed={filters.state === code}
+                onClick={() => update('state', filters.state === code ? '' : code)}
               >
-                {code === STATE_SCHEME_FILTER ? t.stateSchemes : code}
+                {stateName(code)}
               </button>
             ))}
           </div>
-        </div>
 
-        <input
-          className="search"
-          aria-label={t.search}
-          placeholder={t.search}
-          value={filters.q}
-          onChange={(event) => update('q', event.target.value)}
-        />
-        {hasActiveFilters(filters) && (
-          <button className="clear" onClick={clearFilters}>{t.clear}</button>
-        )}
+          <div className="field">
+            <span>{t.scheme}</span>
+            <div className="chips">
+              {schemeChoices.map((code) => (
+                <button
+                  key={code}
+                  className={filters.scheme === code ? 'selected' : ''}
+                  aria-pressed={filters.scheme === code}
+                  onClick={() => update('scheme', filters.scheme === code ? '' : code)}
+                >
+                  {code === STATE_SCHEME_FILTER ? t.stateSchemes : code}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <input
+            className="search"
+            aria-label={t.search}
+            placeholder={t.search}
+            value={filters.q}
+            onChange={(event) => update('q', event.target.value)}
+          />
+          {hasActiveFilters(filters) && (
+            <button className="clear" onClick={clearFilters}>{t.clear}</button>
+          )}
+        </div>
       </section>
 
       <div className="emergency">
@@ -333,22 +385,33 @@ export default function App() {
       </div>
 
       <form
-        className="assist"
+        className={assistOpen ? 'assist open' : 'assist'}
         aria-label={t.assistTitle}
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
+          setAssistOpen(true);
           askFromBar();
         }}
       >
+        <button
+          type="button"
+          className="assist-toggle"
+          aria-expanded={assistOpen}
+          aria-controls="assist-fields"
+          onClick={() => setAssistOpen((open) => !open)}
+        >
+          ✦ {t.assistTitle} {assistOpen ? '▴' : '▾'}
+        </button>
         <b className="assist-title">✦ {t.assistTitle}</b>
         <input
+          id="assist-fields"
           aria-label={t.assistLabel}
           aria-invalid={questionError}
           value={question}
           onChange={(event) => { setQuestion(event.target.value); setQuestionError(false); }}
           placeholder={t.assistPlaceholder}
         />
-        <button className="primary" type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
+        <button className="primary ask-submit" type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
           {t.askButton}
         </button>
         {questionError && <p className="field-error" role="alert">{t.askEmpty}</p>}
@@ -390,9 +453,14 @@ export default function App() {
                 <div className="pills">
                   <span>{facilityTypeLabel(facility.facilityType, lang)}</span>
                   <span>{schemeLabel}</span>
-                  <span>{facility.city ?? facility.district ?? (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span>
+                  <span>{cityLabel(facility.city, lang) || facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span>
                 </div>
-                <button className="primary" onClick={() => openItem(facility)}>{t.check}</button>
+                <CardAction
+                  facility={facility}
+                  label={t.check}
+                  callLabel={t.helplineCall}
+                  onOpen={() => openItem(facility)}
+                />
               </article>
             );
           })}

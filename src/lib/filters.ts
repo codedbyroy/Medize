@@ -56,6 +56,14 @@ export function schemeCodeOf(filters: Filters): string | undefined {
   return filters.scheme && filters.scheme !== STATE_SCHEME_FILTER ? filters.scheme : undefined;
 }
 
+/**
+ * The scope to send with /api/assist: `'state'` when the visitor filtered for
+ * state-level schemes, so the Worker answers about their own state scheme.
+ */
+export function schemeScopeOf(filters: Filters): 'state' | undefined {
+  return filters.scheme === STATE_SCHEME_FILTER ? 'state' : undefined;
+}
+
 /** Query-string parameters for GET /api/facilities. `STATE` maps to `level=state`. */
 export function facilityApiParams(filters: Filters, limit: number, offset: number) {
   const isStateFilter = filters.scheme === STATE_SCHEME_FILTER;

@@ -16,7 +16,13 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "medize"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "c1efd7f2-972c-4e83-8e8d-b2eb17eaa521"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
 
 [vars]
 APP_NAME = "Medize"

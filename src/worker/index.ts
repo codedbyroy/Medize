@@ -226,6 +226,9 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json({ error: 'query must be a non-empty string of at most 2000 characters', code: 'invalid_query' }, 400);
     }
     if (input.lang !== undefined && input.lang !== 'en' && input.lang !== 'hi') return json({ error: 'lang must be en or hi', code: 'invalid_language' }, 400);
+    if (input.schemeScope !== undefined && input.schemeScope !== null && input.schemeScope !== 'state') {
+      return json({ error: 'schemeScope must be "state" when supplied', code: 'invalid_context' }, 400);
+    }
     for (const field of ['state', 'type', 'schemeCode'] as const) {
       const value = input[field];
       if (value !== undefined && value !== null && (typeof value !== 'string' || value.length > 40)) {
@@ -238,6 +241,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       state: typeof input.state === 'string' && input.state ? input.state : undefined,
       type: typeof input.type === 'string' && input.type ? input.type : undefined,
       schemeCode: typeof input.schemeCode === 'string' && input.schemeCode ? input.schemeCode : undefined,
+      schemeScope: input.schemeScope === 'state' ? 'state' as const : undefined,
       lang: input.lang === 'hi' ? 'hi' as const : 'en' as const,
     };
     return json(await assist(env, context));

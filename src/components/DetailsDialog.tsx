@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChecklistItem, Facility, Scheme } from '../../shared/types';
 import type { Lang } from '../lib/filters';
-import { facilityTypeLabel, ui } from '../i18n/strings';
+import { callableNumber, mapsSearchUrl } from '../lib/links';
+import { cityLabel, facilityTypeLabel, ui } from '../i18n/strings';
 import { AssistPanel, type AssistState } from './AssistPanel';
 
 export type DetailItem = Facility | Scheme;
@@ -16,6 +17,7 @@ interface Props {
 
 const isFacility = (item: DetailItem): item is Facility => 'facilityType' in item;
 const storageKey = (id: string) => `medize:${id}`;
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Checkbox state per checklist item, persisted per service in localStorage. */
 function readTicks(id: string): Record<string, boolean> {
@@ -44,11 +46,45 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
     setTicks(readTicks(item.id));
   }, [item.id]);
 
+  // Focus management: remember the opener, move focus into the dialog, keep Tab
+  // inside it, and give focus back to the opener on Escape / Close.
   useEffect(() => {
-    dialogRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    dialog?.focus();
+
+    const focusables = () => Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (!items.length) {
+        event.preventDefault();
+        dialog?.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (event.shiftKey && (active === first || active === dialog || !active || !dialog?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !active || !dialog?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
     addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
+    return () => {
+      removeEventListener('keydown', onKey);
+      // Restore focus to whatever opened the dialog (the card CTA).
+      if (opener && opener.isConnected) opener.focus();
+    };
   }, [onClose]);
 
   const toggle = (id: string, checked: boolean) => {
@@ -62,7 +98,12 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
     localStorage.removeItem(storageKey(item.id));
   };
 
-  const phone = isFacility(item) ? item.phone : item.helpline;
+  // A helpline row stores its number in `helpline`; a facility may also carry a
+  // published landline in `phone`. Both are directly callable.
+  const callNumber = isFacility(item) ? callableNumber(item) : item.helpline;
+  const openingHours = isFacility(item)
+    ? (item.is24x7 ? t.open24 : t.confirmTimings)
+    : null;
 
   return (
     <div
@@ -83,9 +124,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
               <dt>{t.linkedSchemes}</dt>
               <dd>{item.schemeCodes.length ? item.schemeCodes.join(', ') : t.noSchemeLink}</dd>
               <dt>{t.coverage}</dt>
-              <dd>
-                {[item.cashless ? t.cashless : null, item.is24x7 ? t.open24 : null].filter(Boolean).join(' · ') || t.schemeRules}
-              </dd>
+              <dd>{[item.cashless ? t.cashless : null, openingHours].filter(Boolean).join(' · ') || t.schemeRules}</dd>
               <dt>{t.eligibility}</dt>
               <dd>{t.confirmProvider}</dd>
             </>
@@ -102,7 +141,13 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
         </dl>
 
         <p className="contact">
-          {phone && <a href={`tel:${phone}`}>☎ {phone}</a>}
+          {callNumber && <a className="primary cta" href={`tel:${callNumber}`}>☎ {t.callNow} · {callNumber}</a>}
+          {isFacility(item) && !callNumber && <span className="muted">{t.unverifiedPhone}</span>}
+          {isFacility(item) && (
+            <a className="cta-secondary" href={mapsSearchUrl(item)} target="_blank" rel="noreferrer">
+              📍 {t.directions}{item.city ? ` · ${cityLabel(item.city, lang)}` : ''} ↗
+            </a>
+          )}
           {item.officialUrl && (
             <a href={item.officialUrl} target="_blank" rel="noreferrer">{t.portal} ↗</a>
           )}

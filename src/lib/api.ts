@@ -65,11 +65,13 @@ export function buildAssistRequest(input: {
   state?: string;
   type?: string;
   schemeCode?: string;
+  schemeScope?: 'state';
 }): AssistRequest {
   const request: AssistRequest = { query: input.question.trim(), lang: input.lang };
   if (input.state) request.state = input.state as AssistRequest['state'];
   if (input.type) request.type = input.type as AssistRequest['type'];
   if (input.schemeCode) request.schemeCode = input.schemeCode as AssistRequest['schemeCode'];
+  if (input.schemeScope === 'state') request.schemeScope = 'state';
   return request;
 }
 

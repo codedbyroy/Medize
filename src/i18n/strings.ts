@@ -64,6 +64,15 @@ const en = {
   disclaimer: 'Advice is informational; verify details with the official scheme/provider.',
   closeDetails: 'Close details',
   filtersLabel: 'Filters',
+  languageGroup: 'Language',
+  confirmTimings: 'Confirm timings via the helpline / official portal',
+  callNow: 'Call now',
+  directions: 'Directions',
+  unverifiedPhone: 'No verified phone number is listed for this facility.',
+  helplineCall: (number: string) => `Call ${number}`,
+  moreFilters: 'More filters',
+  fewerFilters: 'Fewer filters',
+  askMore: 'More AI help',
 };
 
 export type Dictionary = typeof en;
@@ -127,6 +136,15 @@ const hi: Dictionary = {
   disclaimer: 'यह जानकारी केवल सूचना हेतु है; विवरण आधिकारिक योजना/प्रदाता से जाँचें।',
   closeDetails: 'विवरण बंद करें',
   filtersLabel: 'फ़िल्टर',
+  languageGroup: 'भाषा',
+  confirmTimings: 'समय की पुष्टि हेल्पलाइन / आधिकारिक पोर्टल से करें',
+  callNow: 'अभी कॉल करें',
+  directions: 'दिशा-निर्देश',
+  unverifiedPhone: 'इस केंद्र का सत्यापित फ़ोन नंबर सूचीबद्ध नहीं है।',
+  helplineCall: (number: string) => `${number} पर कॉल करें`,
+  moreFilters: 'और फ़िल्टर',
+  fewerFilters: 'कम फ़िल्टर',
+  askMore: 'और AI सहायता',
 };
 
 export const ui: Record<Lang, Dictionary> = { en, hi };
@@ -157,3 +175,45 @@ export const PROVIDER_NAMES: Record<'groq' | 'gemini' | 'openrouter', string> = 
   gemini: 'Gemini',
   openrouter: 'OpenRouter',
 };
+
+/**
+ * Hindi display names for the seeded cities. Any city not in this table keeps
+ * its official English spelling — the UI never transliterates on the fly, so a
+ * name is either a real published Hindi name or untouched.
+ */
+const CITY_HI: Record<string, string> = {
+  Agra: 'आगरा', Ahmedabad: 'अहमदाबाद', Ambala: 'अंबाला', Amritsar: 'अमृतसर', Anantnag: 'अनंतनाग',
+  Bambolim: 'बम्बोलिम', Bengaluru: 'बेंगलुरु', Berhampur: 'ब्रह्मपुर', Bhubaneswar: 'भुवनेश्वर',
+  Bikaner: 'बीकानेर', Bilaspur: 'बिलासपुर', Bhopal: 'भोपाल', Burdwan: 'बर्द्धमान', Burla: 'बुर्ला',
+  Chandigarh: 'चंडीगढ़', Chennai: 'चेन्नई', Coimbatore: 'कोयंबटूर', Cuttack: 'कटक',
+  Darbhanga: 'दरभंगा', Delhi: 'दिल्ली', Dharamshala: 'धर्मशाला', Dibrugarh: 'डिब्रूगढ़', Dumka: 'दुमका',
+  Ernakulam: 'एर्नाकुलम', Guntur: 'गुंटूर', Guwahati: 'गुवाहाटी', Gwalior: 'ग्वालियर',
+  Hazaribagh: 'हजारीबाग', Hubballi: 'हुब्बल्ली', Hyderabad: 'हैदराबाद', Indore: 'इंदौर',
+  Itanagar: 'ईटानगर', Jabalpur: 'जबलपुर', Jagdalpur: 'जगदलपुर', Jaipur: 'जयपुर',
+  Jamshedpur: 'जमशेदपुर', Jammu: 'जम्मू', Jodhpur: 'जोधपुर', Jorhat: 'जोरहाट', Kadapa: 'कडपा',
+  Kalaburagi: 'कलबुर्गी', Karaikal: 'कराईकल', Kargil: 'कारगिल', Khanpur: 'खानपुर', Kochi: 'कोच्चि',
+  Kolkata: 'कोलकाता', Kozhikode: 'कोझिकोड', Leh: 'लेह', Lucknow: 'लखनऊ', Ludhiana: 'लुधियाना',
+  Madurai: 'मदुरै', Mandi: 'मंडी', Mapusa: 'मापुसा', Margao: 'मार्गांव', Mumbai: 'मुंबई',
+  Mysuru: 'मैसूरु', Nagpur: 'नागपुर', Naharlagun: 'नहरलागुन', 'New Delhi': 'नई दिल्ली', Nuh: 'नूह',
+  Pasighat: 'पासीघाट', Patiala: 'पटियाला', Patna: 'पटना', Prayagraj: 'प्रयागराज',
+  Puducherry: 'पुडुचेरी', Pune: 'पुणे', Raipur: 'रायपुर', Rajkot: 'राजकोट',
+  Rajnandgaon: 'राजनांदगांव', Ranchi: 'रांची', Rohtak: 'रोहतक', Secunderabad: 'सिकंदराबाद',
+  Shimla: 'शिमला', Silchar: 'सिलचर', Srinagar: 'श्रीनगर', Surat: 'सूरत', Tanda: 'टांडा',
+  Thiruvananthapuram: 'तिरुवनंतपुरम', Thrissur: 'त्रिशूर', Tirupati: 'तिरुपति', Udaipur: 'उदयपुर',
+  Vadodara: 'वडोदरा', Varanasi: 'वाराणसी', Visakhapatnam: 'विशाखापट्टनम', Warangal: 'वारंगल',
+  Ziro: 'ज़िरो',
+};
+
+/** Display name for a city in the visitor's language (English otherwise). */
+export function cityLabel(city: string | null | undefined, lang: Lang): string {
+  if (!city) return '';
+  return lang === 'hi' ? CITY_HI[city] ?? city : city;
+}
+
+/**
+ * True when a Hindi label still contains Latin letters — used by the QA leak
+ * check (P2) and by tests so an untranslated city cannot slip through unnoticed.
+ */
+export function hasLatinScript(value: string): boolean {
+  return /[A-Za-z]/.test(value);
+}

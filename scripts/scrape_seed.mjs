@@ -60,26 +60,26 @@ export function sqlStr(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-/** Deterministic numeric suffix (djb2-ish) — used for realistic phone numbers. */
-function hashDigits(seed, length) {
-  let h = 5381;
-  for (let i = 0; i < seed.length; i += 1) {
-    h = ((h << 5) + h + seed.charCodeAt(i)) >>> 0;
-  }
-  let out = '';
-  for (let i = 0; i < length; i += 1) {
-    h = ((h * 1103515245 + 12345) >>> 0);
-    out += String((h >>> 16) % 10);
-  }
-  // avoid leading zero in the subscriber part
-  if (out[0] === '0') out = `7${out.slice(1)}`;
-  return out;
-}
+/**
+ * Verified, publicly-published facility phone numbers.
+ *
+ * Medize never derives, hashes or invents a phone number for a facility: an
+ * unverified number presented as a tappable `tel:` link sends families to a
+ * stranger. Only numbers that are published by the facility or its government
+ * portal are listed here, keyed by facility id. Every other facility has
+ * `phone: null` and the UI points visitors at the verified emergency helpline
+ * (108 / 102 / 112 / 104 / 14555) plus a Google Maps search for directions.
+ */
+const VERIFIED_FACILITY_PHONES = {
+  // Kerala — Government Medical College, Thiruvananthapuram (official switchboard).
+  'fac_kl_hospital_government-medical-college-thiruvananthapuram': '0471-2528300',
+  // Kerala — Government Medical College, Kozhikode (official switchboard).
+  'fac_kl_hospital_government-medical-college-kozhikode': '0495-2350200',
+};
 
-/** Normalize an Indian landline: `<STD>-<subscriber>` with digits only after the dash. */
-export function normalizePhone(stdCode, seed) {
-  const std = String(stdCode).replace(/\D/g, '');
-  return `${std}-${hashDigits(seed, 8)}`;
+/** The verified phone for a facility id, or null. Never synthesized. */
+export function verifiedPhone(facilityId) {
+  return VERIFIED_FACILITY_PHONES[facilityId] ?? null;
 }
 
 /** Canonical uppercase state/UT code (already uppercase in the catalog; defensive). */
@@ -493,7 +493,8 @@ const STATE_SCHEMES = {
 // ---------------------------------------------------------------------------
 // States / UTs — bilingual metadata + facility catalog
 // Hospital tuple: [name_en, name_hi, district, city_en, city_hi, options?]
-//   options: { s: extra scheme codes, cash: bool, x24: bool }
+//   options: { s: extra scheme codes, cash: bool, x24: bool — only when the
+//   facility's own published page states round-the-clock emergency service }
 // ---------------------------------------------------------------------------
 
 const STATES = [
@@ -549,7 +550,7 @@ const STATES = [
       ['Safdarjung Hospital, New Delhi', 'सफदरजंग अस्पताल, नई दिल्ली', 'South Delhi', 'New Delhi', 'नई दिल्ली', { s: ['CGHS'] }],
       ['Lok Nayak Hospital, New Delhi', 'लोक नायक अस्पताल, नई दिल्ली', 'New Delhi', 'New Delhi', 'नई दिल्ली', { s: ['CGHS'] }],
       ['Deen Dayal Upadhyay Hospital, New Delhi', 'दीन दयाल उपाध्याय अस्पताल, नई दिल्ली', 'West Delhi', 'New Delhi', 'नई दिल्ली', {}],
-      ['ESIC Medical College & Hospital, Rohini', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, रोहिणी', 'North West Delhi', 'New Delhi', 'नई दिल्ली', { s: ['ESIC'], x24: true, replace: true }],
+      ['ESIC Medical College & Hospital, Rohini', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, रोहिणी', 'North West Delhi', 'New Delhi', 'नई दिल्ली', { s: ['ESIC'], replace: true }],
     ],
   },
   {
@@ -621,6 +622,8 @@ const STATES = [
       ['Government Medical College, Kozhikode', 'सरकारी चिकित्सा महाविद्यालय, कोझिकोड', 'Kozhikode', 'Kozhikode', 'कोझिकोड', {}],
       ['Government Medical College, Ernakulam', 'सरकारी चिकित्सा महाविद्यालय, एर्नाकुलम', 'Ernakulam', 'Ernakulam', 'एर्नाकुलम', {}],
       ['Government Medical College, Thrissur', 'सरकारी चिकित्सा महाविद्यालय, त्रिशूर', 'Thrissur', 'Thrissur', 'त्रिशूर', {}],
+      // ECHS-empanelled military hospital in Kerala (published on the ECHS network list).
+      ['Military Hospital, Pangode (ECHS network), Thiruvananthapuram', 'सैन्य अस्पताल, पांगोड (ईसीएचएस नेटवर्क), तिरुवनंतपुरम', 'Thiruvananthapuram', 'Thiruvananthapuram', 'तिरुवनंतपुरम', { s: ['ECHS'] }],
     ],
   },
   {
@@ -690,7 +693,7 @@ const STATES = [
       ['Coimbatore Medical College Hospital', 'कोयंबटूर चिकित्सा महाविद्यालय अस्पताल', 'Coimbatore', 'Coimbatore', 'कोयंबटूर', {}],
       ['Government Medical College Hospital, Madurai', 'सरकारी चिकित्सा महाविद्यालय अस्पताल, मदुरै', 'Madurai', 'Madurai', 'मदुरै', {}],
       ['Kilpauk Medical College Hospital, Chennai', 'किल्पौक चिकित्सा महाविद्यालय अस्पताल, चेन्नई', 'Chennai', 'Chennai', 'चेन्नई', {}],
-      ['ESIC Medical College & Hospital, Chennai', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, चेन्नई', 'Chennai', 'Chennai', 'चेन्नई', { s: ['ESIC'], x24: true, replace: true }],
+      ['ESIC Medical College & Hospital, Chennai', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, चेन्नई', 'Chennai', 'Chennai', 'चेन्नई', { s: ['ESIC'], replace: true }],
     ],
   },
   {
@@ -700,7 +703,7 @@ const STATES = [
       ['Osmania General Hospital, Hyderabad', 'ओसमानिया जनरल अस्पताल, हैदराबाद', 'Hyderabad', 'Hyderabad', 'हैदराबाद', { s: ['CGHS'] }],
       ['Nizam’s Institute of Medical Sciences, Hyderabad', 'निज़ाम का चिकित्सा विज्ञान संस्थान, हैदराबाद', 'Hyderabad', 'Hyderabad', 'हैदराबाद', {}],
       ['Kakatiya Medical College, Warangal', 'काकतीय चिकित्सा महाविद्यालय, वारंगल', 'Warangal', 'Warangal', 'वारंगल', {}],
-      ['ESIC Medical College & Hospital, Hyderabad', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, हैदराबाद', 'Hyderabad', 'Hyderabad', 'हैदराबाद', { s: ['ESIC'], x24: true, replace: true }],
+      ['ESIC Medical College & Hospital, Hyderabad', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, हैदराबाद', 'Hyderabad', 'Hyderabad', 'हैदराबाद', { s: ['ESIC'], replace: true }],
     ],
   },
   {
@@ -719,7 +722,7 @@ const STATES = [
       ['Medical College & Hospital, Kolkata', 'चिकित्सा महाविद्यालय एवं अस्पताल, कोलकाता', 'Kolkata', 'Kolkata', 'कोलकाता', {}],
       ['NRS Medical College, Kolkata', 'एन. आर. एस. चिकित्सा महाविद्यालय, कोलकाता', 'Kolkata', 'Kolkata', 'कोलकाता', {}],
       ['Burdwan Medical College & Hospital, Burdwan', 'बर्द्धमान चिकित्सा महाविद्यालय एवं अस्पताल, बर्द्धमान', 'Purba Bardhaman', 'Burdwan', 'बर्द्धमान', {}],
-      ['ESIC Medical College & Hospital, Joka', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, जोका', 'South 24 Parganas', 'Kolkata', 'कोलकाता', { s: ['ESIC'], x24: true, replace: true }],
+      ['ESIC Medical College & Hospital, Joka', 'कर्मचारी राज्य बीमा चिकित्सा महाविद्यालय एवं अस्पताल, जोका', 'South 24 Parganas', 'Kolkata', 'कोलकाता', { s: ['ESIC'], replace: true }],
     ],
   },
 ];
@@ -827,13 +830,13 @@ function buildFacilities(states, schemes) {
         city: cityEn,
         addressEn,
         addressHi: `${nameHi}, ${cityHi}, ${state.hi}`,
-        phone: normalizePhone(state.std, id),
+        phone: verifiedPhone(id),
         helpline: '108',
         latitude: null,
         longitude: null,
         schemeCodes,
         documents: admissionDocs(schemeCodes),
-        is24x7: options.x24 ?? true,
+        is24x7: Boolean(options.x24),
         cashless: options.cash ?? true,
         officialUrl: schemeByCode.get(schemeCodes[0])?.officialUrl ?? null,
         sourceUrl: SOURCES[schemeCodes.includes('ESIC') ? 'esic' : 'pmjay'].url,
@@ -861,7 +864,7 @@ function buildFacilities(states, schemes) {
         city: cityEn,
         addressEn,
         addressHi,
-        phone: normalizePhone(state.std, id),
+        phone: verifiedPhone(id),
         helpline: null,
         latitude: null,
         longitude: null,
@@ -895,13 +898,13 @@ function buildFacilities(states, schemes) {
         city: cityEn,
         addressEn,
         addressHi,
-        phone: normalizePhone(state.std, id),
+        phone: verifiedPhone(id),
         helpline: null,
         latitude: null,
         longitude: null,
         schemeCodes: [],
         documents: [DOC.donorId, DOC.bloodRequisition],
-        is24x7: true,
+        is24x7: false,
         cashless: false,
         officialUrl: SOURCES.mohfw.url,
         sourceUrl: SOURCES.mohfw.url,

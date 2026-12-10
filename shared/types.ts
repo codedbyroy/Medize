@@ -204,6 +204,11 @@ export interface AssistRequest {
   type?: FacilityType | 'empanelled_hospital';
   /** Scheme code, e.g. `PMJAY` or `ARK_KA`. */
   schemeCode?: SchemeCode;
+  /**
+   * Set when the visitor selected the "State Schemes" filter. The Worker then
+   * answers about the active state's own scheme(s) instead of a central scheme.
+   */
+  schemeScope?: 'state';
   lang?: Language;
 }
 

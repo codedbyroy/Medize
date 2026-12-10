@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { callWorker, d1, openDatabase } from './helpers/worker-harness.mjs';
 import { loadTsModule, ROOT } from './helpers/bundle.mjs';
+import { verifiedPhone } from '../scripts/scrape_seed.mjs';
 
 const seeded = openDatabase();
 seeded.exec(readFileSync(path.join(ROOT, 'db', 'seed.sql'), 'utf8'));
@@ -30,7 +31,7 @@ test('GET /api/health reports the seeded D1 counts and no provider secrets', asy
     states: count(`SELECT COUNT(*) AS n FROM (SELECT state_code FROM facilities UNION SELECT state_code FROM schemes WHERE state_code IS NOT NULL)`),
   });
   assert.equal(body.counts.schemes, 22);
-  assert.equal(body.counts.facilities, 250);
+  assert.equal(body.counts.facilities, 251);
   assert.deepEqual(body.providers, { groq: false, gemini: false, openrouter: false });
 });
 
@@ -55,14 +56,14 @@ test('GET /api/schemes returns all 4 central + 18 state schemes, filterable by l
 
 test('GET /api/facilities pages (default 50, max 200), filters by type and scheme level', async () => {
   const first = await get('/api/facilities');
-  assert.equal(first.body.total, 250);
+  assert.equal(first.body.total, 251);
   assert.equal(first.body.items.length, 50);
   assert.equal(first.body.limit, 50);
   const second = await get('/api/facilities?offset=50');
   assert.notEqual(second.body.items[0].id, first.body.items[0].id);
   assert.equal((await get('/api/facilities?limit=500')).body.limit, 200);
 
-  assert.equal((await get('/api/facilities?type=hospital')).body.total, 100);
+  assert.equal((await get('/api/facilities?type=hospital')).body.total, 101);
   assert.equal((await get('/api/facilities?type=blood_bank')).body.total, 47);
   assert.equal((await get('/api/facilities?type=jan_aushadhi')).body.total, 49);
   assert.equal((await get('/api/facilities?type=helpline')).body.total, 54);
@@ -146,4 +147,66 @@ test('offline fallback catalogue is an exact, consistent subset of the seeded da
     assert.equal(row.state_code, facility.stateCode);
     assert.deepEqual(JSON.parse(row.scheme_codes_json), facility.schemeCodes);
   }
+});
+
+test('P3: Kerala + ECHS resolves to the seeded Kerala ECHS hospital with KL context', async () => {
+  const { body } = await get('/api/assist', {
+    method: 'POST',
+    body: { query: 'ECHS empanelled hospital', state: 'KL', schemeCode: 'ECHS', lang: 'en' },
+  });
+  const keralaEchs = seeded.prepare(`SELECT id, name_en FROM facilities WHERE state_code = 'KL' AND facility_type = 'hospital'
+    AND EXISTS (SELECT 1 FROM json_each(scheme_codes_json) WHERE value = 'ECHS')`).all();
+  assert.ok(keralaEchs.length > 0, 'the seed has no ECHS hospital in Kerala');
+  assert.deepEqual([...body.matchedFacilities].sort(), keralaEchs.map((row) => row.id).sort());
+  assert.ok(keralaEchs.some((row) => body.answerEn.includes(row.name_en)));
+  assert.doesNotMatch(body.answerEn, /Gandhi Hospital/, 'never name a Telangana hospital for a Kerala query');
+
+  // The facility listing the modal asks about stays inside Kerala.
+  const facilities = await get('/api/facilities?state=KL&scheme=ECHS');
+  assert.ok(facilities.body.total > 0);
+  assert.ok(facilities.body.items.every((item) => item.stateCode === 'KL'));
+});
+
+test('P3: Telangana + State Schemes (Aarogyasri) answers AAROGYASRI_TS, never CGHS', async () => {
+  const { body } = await get('/api/assist', {
+    method: 'POST',
+    body: { query: 'What documents are needed for Aarogyasri?', state: 'TS', schemeScope: 'state', lang: 'en' },
+  });
+  assert.equal(body.matchedSchemes[0], 'AAROGYASRI_TS');
+  assert.match(body.answerEn, /Aarogyasri Health Care Scheme \(Telangana\)/);
+  assert.match(body.answerHi, /आरोग्यश्री/);
+  assert.doesNotMatch(body.answerEn, /Central Government Health Scheme/);
+  for (const id of body.matchedFacilities) {
+    const row = seeded.prepare('SELECT state_code FROM facilities WHERE id = ?').get(id);
+    assert.equal(row.state_code, 'TS', `${id} is outside Telangana`);
+  }
+});
+
+test('P4/P6/P8: helplines are callable and every state has its own offline helplines', async () => {
+  const ka = await get('/api/facilities?state=KA&type=helpline');
+  assert.ok(ka.body.total >= 2);
+  assert.ok(ka.body.items.every((item) => item.helpline), 'a helpline row must carry its number');
+  assert.ok(ka.body.items.some((item) => item.helpline === '108'));
+  assert.ok(ka.body.items.some((item) => item.helpline === '104'));
+
+  const catalog = loadTsModule('src/data/catalog.ts');
+  for (const state of catalog.fallbackStates) {
+    const rows = catalog.fallbackFacilities.filter((f) => f.stateCode === state.code && f.facilityType === 'helpline');
+    assert.ok(rows.some((f) => f.helpline === '108'), `${state.code} offline 108`);
+    assert.ok(rows.some((f) => f.helpline === '104'), `${state.code} offline 104`);
+  }
+});
+
+test('P7: no seeded facility invents a phone number or claims unverified 24x7 service', async () => {
+  const phones = seeded.prepare('SELECT id, phone, source_url, facility_type FROM facilities WHERE phone IS NOT NULL').all();
+  for (const row of phones) {
+    assert.match(row.phone, /^0\d{2,4}-\d{6,8}$/);
+    assert.ok(row.source_url, `${row.id} phone has no published source`);
+    assert.equal(verifiedPhone(row.id), row.phone, `${row.id} carries a phone that is not a published number`);
+  }
+  const unverified = seeded.prepare(`SELECT COUNT(*) AS n FROM facilities
+    WHERE is_24x7 = 1 AND facility_type NOT IN ('helpline')`).get().n;
+  assert.equal(unverified, 0, 'only 24x7 emergency helplines may claim round-the-clock service');
+  const bloodBanks = seeded.prepare(`SELECT COUNT(*) AS n FROM facilities WHERE facility_type = 'blood_bank' AND is_24x7 = 1`).get().n;
+  assert.equal(bloodBanks, 0, 'blood banks must not claim unverified 24x7 opening');
 });

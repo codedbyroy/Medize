@@ -135,6 +135,8 @@ test('contrast: every text/surface pair in the Slate-Amber palette passes WCAG A
     assert.ok(value >= 4.5, `--${fg} on --${bg} is ${value.toFixed(2)}:1`);
   }
   assert.ok(/input::placeholder\s*\{\s*color:\s*var\(--subtle\)/.test(css), 'placeholders use the subtle token');
+  // A primary link inside the dialog keeps --on-accent text (WCAG AA pair above).
+  assert.match(css, /\.dialog a\.cta \{ color: var\(--on-accent\); \}/);
 });
 
 test('App wiring: assist payload, STATE filter, URL sync and modal assist are present', () => {
@@ -160,6 +162,85 @@ test('compact cards: title, exactly three pills and one call to action', () => {
     const pills = card.match(/<div className="pills">([\s\S]*?)<\/div>/);
     assert.ok(pills, 'pills container');
     assert.equal((pills[1].match(/<span>/g) || []).length, 3, 'exactly three pills');
-    assert.equal((card.match(/<button/g) || []).length, 1, 'exactly one CTA');
+    // Exactly one actionable element per card (a <button> or the CardAction CTA).
+    const actions = (card.match(/<button/g) || []).length + (card.match(/<CardAction/g) || []).length;
+    assert.equal(actions, 1, 'exactly one CTA');
   }
+  // P6: a helpline card dials its verified number directly.
+  assert.match(app, /facility\.facilityType === 'helpline' && number/);
+  assert.match(app, /href=\{`tel:\$\{number\}`\}/);
+});
+
+test('P9: Hindi city names and the language group label are translated', () => {
+  assert.equal(strings.cityLabel('Mumbai', 'hi'), 'मुंबई');
+  assert.equal(strings.cityLabel('Pune', 'hi'), 'पुणे');
+  assert.equal(strings.cityLabel('Nagpur', 'hi'), 'नागपुर');
+  assert.equal(strings.cityLabel('Bengaluru', 'hi'), 'बेंगलुरु');
+  assert.equal(strings.cityLabel('Mumbai', 'en'), 'Mumbai');
+  assert.equal(strings.cityLabel(null, 'hi'), '');
+  assert.equal(strings.hasLatinScript(strings.cityLabel('Thiruvananthapuram', 'hi')), false);
+  assert.equal(strings.ui.hi.languageGroup, 'भाषा');
+  const app = read('src/App.tsx');
+  assert.doesNotMatch(app, /aria-label="Language"/, 'the language group label must follow the UI language');
+  assert.match(app, /aria-label=\{t\.languageGroup\}/);
+  assert.match(app, /cityLabel\(facility\.city, lang\)/);
+  // Every seeded city used by the catalog has a Devanagari Hindi name.
+  const cities = new Set(catalog.fallbackFacilities.map((f) => f.city).filter(Boolean));
+  for (const city of cities) {
+    const label = strings.cityLabel(city, 'hi');
+    assert.equal(strings.hasLatinScript(label), false, `city ${city} is not translated for Hindi (${label})`);
+  }
+});
+
+test('P0/P7: details dialog offers a verified call link and a safe maps search, never a synthetic phone', () => {
+  const dialog = read('src/components/DetailsDialog.tsx');
+  const links = loadTsModule('src/lib/links.ts');
+  assert.match(dialog, /callableNumber/);
+  assert.match(dialog, /mapsSearchUrl/);
+  assert.match(dialog, /tel:\$\{callNumber\}/);
+  assert.match(dialog, /target="_blank" rel="noreferrer"/);
+  assert.match(dialog, /confirmTimings/, 'unverified opening hours must ask for confirmation');
+  const url = links.mapsSearchUrl({ nameEn: 'Victoria Hospital, Bengaluru', city: 'Bengaluru', district: null, stateNameEn: 'Karnataka' });
+  assert.match(url, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
+  assert.equal(decodeURIComponent(url.split('query=')[1]), 'Victoria Hospital, Bengaluru, Bengaluru, Karnataka');
+  // A helpline number is dialable even when `phone` is null; an unpublished phone is not invented.
+  assert.equal(links.callableNumber({ phone: null, helpline: '108' }), '108');
+  assert.equal(links.callableNumber({ phone: '0471-2528300', helpline: '108' }), '108');
+  assert.equal(links.callableNumber({ phone: '0471-2528300', helpline: null }), '0471-2528300');
+  assert.equal(links.callableNumber({ phone: null, helpline: null }), null);
+  // No seeded non-helpline row invents a number.
+  for (const facility of catalog.fallbackFacilities) {
+    if (facility.phone) assert.match(facility.phone, /^0\d{2,4}-\d{6,8}$/, `${facility.id} has a synthetic phone`);
+  }
+});
+
+test('P3: the state scope and the active state reach /api/assist from both entry points', () => {
+  const app = read('src/App.tsx');
+  const stateScope = filters.schemeScopeOf({ state: 'TS', type: '', scheme: 'STATE', q: '', lang: 'en' });
+  assert.equal(stateScope, 'state');
+  assert.equal(filters.schemeScopeOf({ state: 'TS', type: '', scheme: '', q: '', lang: 'en' }), undefined);
+  assert.equal(filters.schemeCodeOf({ state: 'TS', type: '', scheme: 'STATE', q: '', lang: 'en' }), undefined);
+  // askFromBar sends the STATE scope…
+  assert.match(app, /schemeScope: schemeScopeOf\(filters\)/);
+  // …and the modal keeps the active state filter, even for a national scheme.
+  assert.match(app, /const activeState = filters\.state \|\| undefined;/);
+  assert.match(app, /state: activeState \?\? item\.stateCode/);
+  assert.match(app, /state: activeState \?\? item\.stateCode \?\? undefined/);
+});
+
+test('P8: the offline fallback carries every state\'s own emergency helplines', () => {
+  for (const state of catalog.fallbackStates) {
+    const helplines = catalog.fallbackFacilities.filter((f) => f.stateCode === state.code && f.facilityType === 'helpline');
+    assert.ok(helplines.length >= 2, `${state.code} is missing its 108 / 104 helplines offline`);
+    const numbers = helplines.map((f) => f.helpline);
+    assert.ok(numbers.includes('108'), `${state.code} has no 108 offline`);
+    assert.ok(numbers.includes('104'), `${state.code} has no 104 offline`);
+  }
+  // Offline filtering mirrors the API: ?state=BR&type=helpline returns Bihar rows.
+  const stateCodes = filters.stateSchemeCodes(catalog.fallbackSchemes);
+  const biharOffline = catalog.fallbackFacilities.filter((f) =>
+    filters.facilityMatches(f, filters.parseFilters('?state=BR&type=helpline'), stateCodes));
+  assert.ok(biharOffline.length >= 2, 'offline ?state=BR&type=helpline must return Bihar helplines');
+  assert.ok(biharOffline.every((f) => f.stateCode === 'BR' && f.facilityType === 'helpline'));
+  assert.ok(biharOffline.some((f) => f.helpline === '108'));
 });

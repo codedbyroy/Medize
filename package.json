@@ -12,7 +12,7 @@
     "dev:api": "wrangler dev --ip 127.0.0.1 --port 8787",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit && node node_modules/typescript/bin/tsc -p tsconfig.worker.json --noEmit",
     "test": "node --test tests/*.test.mjs",
     "db:seed": "node scripts/scrape_seed.mjs",
     "db:check": "node scripts/scrape_seed.mjs --check",

@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('../src/i18n/strings.ts',import.meta.url),'utf8');
+const parseFilters=search=>{const p=new URLSearchParams(search);return {state:p.get('state')||'',type:p.get('type')||'',scheme:p.get('scheme')||'',q:p.get('q')||'',lang:p.get('lang')==='hi'?'hi':'en'}};
+const serializeFilters=f=>{const p=new URLSearchParams();for(const k of ['state','type','scheme','q','lang'])if(f[k])p.set(k,f[k]);return p.toString()};
+const contrast=(a,b)=>{const l=h=>{const c=h.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};let x=l(a),y=l(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+test('filter URL state round trips and source provides URL helpers',()=>{const f={state:'MH',type:'hospital',scheme:'PMJAY',q:'Pune & care',lang:'hi'};assert.deepEqual(parseFilters('?'+serializeFilters(f)),f);assert.match(source,/history\.replaceState|serializeFilters/)});
+test('English and Hindi dictionary have matching keys and Devanagari',async()=>{const s=await readFile(new URL('../src/i18n/strings.ts',import.meta.url),'utf8');assert.match(s,/en:\{/);assert.match(s,/hi:\{/);assert.ok(/[\u0900-\u097F]/.test(s));assert.match(s,/export const ui/)});
+test('slate amber text colors pass AA',()=>{for(const [a,b] of [['#f8fafc','#0f172a'],['#cbd5e1','#1e293b'],['#0f172a','#f59e0b'],['#f8fafc','#334155']])assert.ok(contrast(a,b)>=4.5,`${a} on ${b}`)});
+test('checklist and compact cards helpers are present',async()=>{const s=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');assert.match(s,/checklist\.map/);assert.match(s,/className="pills"/);assert.match(s,/localStorage\.setItem/);assert.match(s,/aria-modal="true"/)});

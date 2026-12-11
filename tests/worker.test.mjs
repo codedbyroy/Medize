@@ -277,3 +277,31 @@ test('P0: answers never quote a phone number the catalog does not hold', async (
   assert.doesNotMatch(body.answerHi, /080-41234567/);
   assert.match(body.answerEn, /108/, 'verified emergency numbers stay untouched');
 });
+
+test('catalogue-only assistance never sends a question to configured providers', async (t) => {
+  const send = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const env = makeEnv({ GROQ_API_KEY: GROQ_KEY });
+  const response = await request('/api/assist', {
+    method: 'POST',
+    body: { query: 'What documents are needed?', schemeCode: 'ARK_KA', allowExternal: false },
+    env,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await payload(response)).providerUsed, null);
+  assert.equal(send.mock.callCount(), 0);
+
+  const invalid = await request('/api/assist', {
+    method: 'POST', body: { query: 'What documents are needed?', allowExternal: 'false' }, env,
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(send.mock.callCount(), 0);
+});
+
+test('the assistant enforces a configured rate limit and bounds JSON request size', async () => {
+  const env = makeEnv({ ASSIST_LIMIT: { limit: async () => ({ success: false }) } });
+  const limited = await request('/api/assist', { method: 'POST', body: { query: 'documents' }, env });
+  assert.equal(limited.status, 429);
+  const oversized = await request('/api/assist', { method: 'POST', body: { query: 'x'.repeat(18000) } });
+  assert.equal(oversized.status, 400);
+});

@@ -34,7 +34,7 @@ export function d1(db) {
     bind(...params) { this.params = params; return this; }
     async first() { return db.prepare(this.sql).get(...this.params) ?? null; }
     async all() { return { results: db.prepare(this.sql).all(...this.params), success: true, meta: {} }; }
-    async run() { db.prepare(this.sql).run(...this.params); return { success: true, meta: {} }; }
+    async run() { const { changes } = db.prepare(this.sql).run(...this.params); return { success: true, meta: { changes } }; }
   }
   return { prepare: (sql) => new Statement(sql) };
 }
@@ -58,8 +58,8 @@ export async function callWorker(env, path, { method = 'GET', body, headers = {}
   const worker = loadWorker();
   const init = { method, headers: { ...headers } };
   if (body !== undefined) {
-    init.body = typeof body === 'string' ? body : JSON.stringify(body);
-    init.headers['content-type'] = 'application/json';
+    init.body = typeof body === 'string' || ArrayBuffer.isView(body) ? body : JSON.stringify(body);
+    init.headers['content-type'] ??= 'application/json';
   }
   return worker.fetch(new Request(`https://medize.test${path}`, init), env);
 }

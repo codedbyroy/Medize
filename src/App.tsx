@@ -77,8 +77,8 @@ function offlineFacilities(catalogue: Catalogue, criteria: Filters): Facility[] 
   return catalogue.fallbackFacilities.filter((facility) => facilityMatches(facility, criteria, stateCodes));
 }
 
-export default function App() {
-  const [filters, setFilters] = useState<Filters>(() => parseFilters(location.search));
+export default function App({ initialLang }: { initialLang?: Lang } = {}) {
+  const [filters, setFilters] = useState<Filters>(() => ({ ...parseFilters(location.search), ...(initialLang ? { lang: initialLang } : {}) }));
   const [source, setSource] = useState<Source>('checking');
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
@@ -90,11 +90,15 @@ export default function App() {
   const [question, setQuestion] = useState('');
   const [questionError, setQuestionError] = useState(false);
   const [assist, setAssist] = useState<AssistState | null>(null);
-  const assistSeq = useRef(0);
+  const [allowExternal, setAllowExternal] = useState(false);
+  const [recentAnswers, setRecentAnswers] = useState<Array<{ question: string; response: NonNullable<Extract<AssistState, { status: 'done' }>['response']> }>>([]);
+  const [lastQuestion, setLastQuestion] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+  const [barRequest, setBarRequest] = useState<AssistRequest | null>(null);
   // Mobile-only disclosure: secondary filters and the AI helper stay collapsed so
   // the state picker and the first result card are visible without scrolling.
   const [moreOpen, setMoreOpen] = useState(false);
-  const [assistOpen, setAssistOpen] = useState(false);
+  const [assistOpen, setAssistOpen] = useState(() => location.hash === '#eligibility-helper');
 
   const lang = filters.lang;
   const t = ui[lang];
@@ -109,7 +113,12 @@ export default function App() {
   criteriaKeyRef.current = criteriaKey;
 
   const update = (key: 'state' | 'type' | 'scheme' | 'q', value: string) => setFilters((f) => ({ ...f, [key]: value }));
-  const setLang = (value: Lang) => setFilters((f) => ({ ...f, lang: value }));
+  const setLang = (value: Lang) => {
+    if (value === lang) return;
+    const url = new URL(location.href);
+    url.searchParams.set('lang', value);
+    location.assign(url);
+  };
   const clearFilters = () => setFilters((f) => ({ ...f, state: '', type: '', scheme: '', q: '' }));
 
   // ---- URL sync: filters <-> query string -------------------------------
@@ -124,13 +133,19 @@ export default function App() {
     // `location.pathname` can be an empty string on some file-served origins, so
     // normalise it before handing the URL to history.replaceState.
     const base = location.pathname || '/';
-    const next = `${base}${query ? `?${query}` : ''}`;
-    if (next !== `${base}${location.search}`) history.replaceState(null, '', next);
+    const next = `${base}${query ? `?${query}` : ''}${location.hash}`;
+    if (next !== `${base}${location.search}${location.hash}`) history.replaceState(null, '', next);
   }, [filters]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    if (location.hash === '#eligibility-helper') {
+      document.getElementById('eligibility-helper')?.scrollIntoView();
+    }
+  }, []);
 
   // ---- Data source: live Worker API, or the offline catalogue ------------
   useEffect(() => {
@@ -208,32 +223,55 @@ export default function App() {
 
   // ---- AI assist (top bar and checklist dialog share one request path) ----
   const runAssist = useCallback(async (origin: 'bar' | 'modal', request: AssistRequest) => {
-    const seq = ++assistSeq.current;
-    setAssist({ origin, status: 'loading' });
+    const pending: AssistState = { origin, status: 'loading' };
+    setAssist(pending);
     try {
       const response = await askAssist(request);
-      if (seq === assistSeq.current) setAssist({ origin, status: 'done', response });
+      setAssist((previous) => previous === pending ? { origin, status: 'done', response } : previous);
     } catch {
-      if (seq === assistSeq.current) setAssist({ origin, status: 'error' });
+      setAssist((previous) => previous === pending ? { origin, status: 'error' } : previous);
     }
   }, []);
 
-  const askFromBar = () => {
-    const trimmed = question.trim();
+  const askFromBar = (value = question, sendExternally = allowExternal) => {
+    const trimmed = value.trim();
     if (!trimmed) {
       setQuestionError(true);
       return;
     }
     setQuestionError(false);
-    void runAssist('bar', buildAssistRequest({
+    setLastQuestion(trimmed);
+    setCopyStatus('');
+    const request = { ...buildAssistRequest({
       question: trimmed,
       lang,
       state: filters.state,
       type: filters.type,
       schemeCode: schemeCodeOf(filters),
       schemeScope: schemeScopeOf(filters),
-    }));
+    }), allowExternal: sendExternally };
+    setBarRequest(request);
+    void runAssist('bar', request);
   };
+
+  useEffect(() => {
+    if (assist?.origin !== 'bar' || assist.status !== 'done' || !lastQuestion) return;
+    setRecentAnswers((previous) => [{ question: lastQuestion, response: assist.response }, ...previous].slice(0, 5));
+  }, [assist, lastQuestion]);
+
+  const prompts = lang === 'hi'
+    ? ['PM-JAY के लिए कौन से दस्तावेज़ चाहिए?', 'ECHS के लिए पात्रता क्या है?']
+    : ['What documents are needed for PM-JAY?', 'Who can use ECHS?'];
+  const answerText = (response: Extract<AssistState, { status: 'done' }>['response']) =>
+    lang === 'hi' ? response.answerHi : response.answerEn;
+  async function copyAnswer(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus(lang === 'hi' ? 'उत्तर कॉपी हो गया।' : 'Answer copied.');
+    } catch {
+      setCopyStatus(lang === 'hi' ? 'कॉपी नहीं हुआ।' : 'Copy failed.');
+    }
+  }
 
   const askAboutItem = (item: DetailItem) => {
     // The active state filter always wins: a national scheme (ECHS, CGHS, ESIC,
@@ -255,7 +293,7 @@ export default function App() {
         schemeCode: item.code,
         schemeScope: schemeScopeOf(filters),
       });
-    void runAssist('modal', request);
+    void runAssist('modal', { ...request, allowExternal: false });
   };
 
   const openItem = (item: DetailItem) => {
@@ -292,6 +330,12 @@ export default function App() {
           <button aria-pressed={lang === 'hi'} onClick={() => setLang('hi')}>हिन्दी</button>
         </div>
       </header>
+
+      <p className="district-directory-link">
+        <a href={`/facilities?lang=${lang}${filters.state ? `&state=${encodeURIComponent(filters.state)}` : ''}`}>
+          {lang === 'hi' ? 'ज़िलावार स्वास्थ्य केंद्र देखें' : 'Browse health facilities by district'} →
+        </a>
+      </p>
 
       <section className="controls" aria-label={t.filtersLabel}>
         <label className="field">
@@ -385,6 +429,7 @@ export default function App() {
       </div>
 
       <form
+        id="eligibility-helper"
         className={assistOpen ? 'assist open' : 'assist'}
         aria-label={t.assistTitle}
         onSubmit={(event: FormEvent) => {
@@ -403,22 +448,55 @@ export default function App() {
           ✦ {t.assistTitle} {assistOpen ? '▴' : '▾'}
         </button>
         <b className="assist-title">✦ {t.assistTitle}</b>
-        <input
-          id="assist-fields"
-          aria-label={t.assistLabel}
-          aria-invalid={questionError}
-          value={question}
-          onChange={(event) => { setQuestion(event.target.value); setQuestionError(false); }}
-          placeholder={t.assistPlaceholder}
-        />
-        <button className="primary ask-submit" type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
-          {t.askButton}
-        </button>
-        {questionError && <p className="field-error" role="alert">{t.askEmpty}</p>}
-        <AssistPanel state={assist} origin="bar" lang={lang} />
+        <div className="assist-fields" id="assist-fields">
+          <p className="assist-privacy" id="assist-privacy">{t.assistPrivacy}</p>
+          <input
+            type="text"
+            maxLength={2000}
+            aria-describedby={questionError ? 'assist-privacy assist-error' : 'assist-privacy'}
+            aria-label={t.assistLabel}
+            aria-invalid={questionError}
+            value={question}
+            onChange={(event) => {
+              setQuestion(event.target.value);
+              setQuestionError(false);
+              setAllowExternal(false);
+            }}
+            placeholder={t.assistPlaceholder}
+          />
+          <label className="assist-opt-in">
+            <input type="checkbox" checked={allowExternal} onChange={(event) => setAllowExternal(event.target.checked)} />
+            {t.assistOptIn}
+          </label>
+          <button className="primary ask-submit" type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
+            {t.askButton}
+          </button>
+          {questionError && <p className="field-error" id="assist-error" role="alert">{t.askEmpty}</p>}
+          <div className="assistant-extras">
+            {prompts.map((prompt) => <button type="button" key={prompt} disabled={assist?.status === 'loading'} onClick={() => {
+              setQuestion(prompt);
+              setAllowExternal(false);
+              askFromBar(prompt, false);
+            }}>{prompt}</button>)}
+          </div>
+          <AssistPanel state={assist} origin="bar" lang={lang} />
+          {assist?.origin === 'bar' && assist.status === 'done' && <div className="assistant-extras">
+            <button type="button" onClick={() => void copyAnswer(answerText(assist.response))}>{lang === 'hi' ? 'उत्तर कॉपी करें' : 'Copy answer'}</button>
+            {barRequest && <button type="button" onClick={() => {
+              setCopyStatus('');
+              void runAssist('bar', { ...barRequest, allowExternal: false });
+            }}>{lang === 'hi' ? 'सूची से फिर पूछें' : 'Ask the catalogue again'}</button>}
+            <span role="status">{copyStatus}</span>
+          </div>}
+          {!!recentAnswers.length && <details className="assistant-history">
+            <summary>{lang === 'hi' ? 'इस सत्र के उत्तर' : 'Answers from this session'}</summary>
+            {recentAnswers.map(({ question: asked, response }, index) => <details key={index}><summary>{asked}</summary><p>{answerText(response)}</p></details>)}
+          </details>}
+        </div>
       </form>
 
-      <section className="results" aria-live="polite">
+      {source === 'checking' && <p role="status">{t.loading}</p>}
+      <section className="results" aria-live="polite" hidden={source === 'checking'}>
         {showingSchemes && (
           <>
             <h2>{t.schemesHeading} <small>{schemeCards.length}</small></h2>

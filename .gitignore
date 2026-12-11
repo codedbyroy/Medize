@@ -8,3 +8,4 @@ dist/
 .DS_Store
 AGENTS.md
 HANDOFF.md
+!.env.example

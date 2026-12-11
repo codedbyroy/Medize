@@ -90,12 +90,12 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
   const toggle = (id: string, checked: boolean) => {
     const next = { ...ticks, [id]: checked };
     setTicks(next);
-    localStorage.setItem(storageKey(item.id), JSON.stringify(next));
+    try { localStorage.setItem(storageKey(item.id), JSON.stringify(next)); } catch { /* Browser storage can be unavailable. */ }
   };
 
   const reset = () => {
     setTicks({});
-    localStorage.removeItem(storageKey(item.id));
+    try { localStorage.removeItem(storageKey(item.id)); } catch { /* Browser storage can be unavailable. */ }
   };
 
   // A helpline row stores its number in `helpline`; a facility may also carry a
@@ -154,7 +154,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
         </p>
 
         <h3>{`${t.docs} · ${ticked}/${checklist.length} ${t.ready}`}</h3>
-        {checklist.length === 0 && <p className="muted">{t.noChecklist}</p>}
+        <p className="note">{checklist.length ? t.checklistPrivacy : t.noChecklist}</p>
         {checklist.map((doc) => (
           <label className="check" key={doc.id}>
             <input

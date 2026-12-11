@@ -17,6 +17,7 @@ export type AssistInput = {
    * instead of guessing a central scheme.
    */
   schemeScope?: 'state';
+  allowExternal?: boolean;
 };
 type ProviderConfig = { name: Provider; key: string; model: string };
 type Grounding = { schemes: SchemeRow[]; facilities: FacilityRow[] };
@@ -378,7 +379,8 @@ function parseAnswer(text: string): { answerEn: string; answerHi: string } | nul
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   try {
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
-    if (typeof parsed.answerEn === 'string' && typeof parsed.answerHi === 'string') {
+    if (typeof parsed.answerEn === 'string' && parsed.answerEn.trim()
+      && typeof parsed.answerHi === 'string' && parsed.answerHi.trim()) {
       return { answerEn: parsed.answerEn, answerHi: parsed.answerHi };
     }
   } catch { /* provider response may be plain text; reject and use fallback */ }
@@ -388,12 +390,14 @@ function parseAnswer(text: string): { answerEn: string; answerHi: string } | nul
 /** Response contract shared with the UI (see `AssistResponse` in shared/types.ts). */
 export async function assist(env: Env, input: AssistInput) {
   const grounding = await getGrounding(env, input);
-  const context = groundingText(grounding);
   const offline = offlineAnswer(input, grounding);
   const matched = {
     matchedSchemes: grounding.schemes.map((item) => item.code),
     matchedFacilities: grounding.facilities.map((item) => item.id),
   };
+  if (input.allowExternal === false) return { ...offline, providerUsed: null, fallbackUsed: true, ...matched };
+
+  const context = groundingText(grounding);
   for (const config of primaryAndFailover(configs(env))) {
     activeCalls[config.name] += 1;
     try {

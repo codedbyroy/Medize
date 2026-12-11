@@ -1,7 +1,9 @@
 /** Cloudflare Worker HTTP API backed by D1. */
 import type { Env } from './env';
 import type { FacilityRow, SchemeRow } from '../../shared/types';
+import { readBoundedJson } from './request-body';
 import { assist } from './llm';
+import { workspace, workspaceConfigured } from './workspace';
 
 const CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
@@ -10,10 +12,10 @@ const CORS_HEADERS: Record<string, string> = {
   'access-control-max-age': '86400',
 };
 
-function json(data: unknown, status = 200): Response {
+function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', ...CORS_HEADERS },
+    headers: { 'content-type': 'application/json; charset=utf-8', ...CORS_HEADERS, ...headers },
   });
 }
 
@@ -218,8 +220,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === '/api/assist' && request.method === 'POST') {
+    if (env.ASSIST_LIMIT) {
+      const key = request.headers.get('cf-connecting-ip') || 'unknown';
+      if (!(await env.ASSIST_LIMIT.limit({ key })).success) return json({ error: 'Try again later', code: 'rate_limited' }, 429);
+    }
     let body: unknown;
-    try { body = await request.json(); } catch { return json({ error: 'Invalid JSON body', code: 'invalid_json' }, 400); }
+    try { body = await readBoundedJson(request, 16384); } catch { return json({ error: 'Invalid JSON body', code: 'invalid_json' }, 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Expected a JSON object', code: 'invalid_request' }, 400);
     const input = body as Record<string, unknown>;
     if (typeof input.query !== 'string' || !input.query.trim() || input.query.length > 2000) {
@@ -235,16 +241,20 @@ async function route(request: Request, env: Env): Promise<Response> {
         return json({ error: `${field} must be a short string`, code: 'invalid_context' }, 400);
       }
     }
+    if (input.allowExternal !== undefined && typeof input.allowExternal !== 'boolean') {
+      return json({ error: 'allowExternal must be a boolean', code: 'invalid_context' }, 400);
+    }
     // Empty context values (e.g. an unset filter in the UI) mean "no filter".
     const context = {
       query: input.query,
+      allowExternal: input.allowExternal as boolean | undefined,
       state: typeof input.state === 'string' && input.state ? input.state : undefined,
       type: typeof input.type === 'string' && input.type ? input.type : undefined,
       schemeCode: typeof input.schemeCode === 'string' && input.schemeCode ? input.schemeCode : undefined,
       schemeScope: input.schemeScope === 'state' ? 'state' as const : undefined,
       lang: input.lang === 'hi' ? 'hi' as const : 'en' as const,
     };
-    return json(await assist(env, context));
+    return json(await assist(env, context), 200, { 'cache-control': 'no-store' });
   }
 
   if (request.method !== 'GET' && request.method !== 'POST') {
@@ -259,6 +269,18 @@ export default {
     if (!url.pathname.startsWith('/api/')) {
       if (env.ASSETS) {
         return env.ASSETS.fetch(request);
+      }
+    }
+    if (url.pathname === '/api/workspace-status' && request.method === 'GET') {
+      return Response.json({ configured: workspaceConfigured(env) }, { headers: { 'cache-control': 'no-store' } });
+    }
+    if (url.pathname.startsWith('/api/workspace/')) {
+      try {
+        return await workspace(request, env);
+      } catch {
+        return Response.json({ error: 'workspace_unavailable' }, {
+          status: 503, headers: { 'cache-control': 'private, no-store' },
+        });
       }
     }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });

@@ -36,6 +36,7 @@ function git(...args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 }
 
+const tracked = new Set(git('ls-files', '-c').split('\n').filter(Boolean));
 const files = git('ls-files', '-co', '--exclude-standard')
   .split('\n')
   .filter(Boolean)
@@ -44,26 +45,28 @@ const files = git('ls-files', '-co', '--exclude-standard')
 const offenders = [];
 
 for (const file of files) {
-  if (SECRET_FILE.test(file)) {
+  if (file !== '.env.example' && SECRET_FILE.test(file)) {
     offenders.push(`${file}: secret-looking file is tracked/visible in the repo`);
     continue;
   }
-  let content;
+  const versions = new Set();
   try {
-    content = git('show', `:${file}`);
-  } catch {
-    content = readFileSync(path.join(ROOT, file), 'utf8');
+    versions.add(readFileSync(path.join(ROOT, file), 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
   }
+  if (tracked.has(file)) versions.add(git('show', `:${file}`));
 
-  const lines = content.split('\n');
-  lines.forEach((line, i) => {
-    if (HARDCODED_ASSIGNMENT.test(line)) {
-      offenders.push(`${file}:${i + 1}: hardcoded secret assignment — ${line.trim().slice(0, 120)}`);
-    }
-    if (KEY_LITERAL.test(line)) {
-      offenders.push(`${file}:${i + 1}: provider API key literal — ${line.trim().slice(0, 120)}`);
-    }
-  });
+  for (const content of versions) {
+    content.split('\n').forEach((line, i) => {
+      if (HARDCODED_ASSIGNMENT.test(line)) {
+        offenders.push(`${file}:${i + 1}: hardcoded secret assignment`);
+      }
+      if (KEY_LITERAL.test(line)) {
+        offenders.push(`${file}:${i + 1}: provider API key literal`);
+      }
+    });
+  }
 }
 
 if (offenders.length > 0) {

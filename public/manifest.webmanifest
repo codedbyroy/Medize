@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "Medize · Swasthya Setu",
+  "short_name": "Medize",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#00675e",
+  "background_color": "#f7f8f3",
+  "icons": [
+    { "src": "/medize-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/medize-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

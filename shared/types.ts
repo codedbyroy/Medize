@@ -210,6 +210,8 @@ export interface AssistRequest {
    */
   schemeScope?: 'state';
   lang?: Language;
+  /** Set false to answer from the catalogue without contacting a model provider. */
+  allowExternal?: boolean;
 }
 
 /**

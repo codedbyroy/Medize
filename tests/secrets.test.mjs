@@ -47,7 +47,7 @@ test('no API key is ever hardcoded in the repository', () => {
 test('no .env / .dev.vars secrets are tracked by git', () => {
   const files = repoFiles();
   const trackedSecretFiles = files.filter((f) =>
-    /(^|\/)(\.env(\..+)?|\.dev\.vars(\..+)?|.*\.pem|.*\.key)$/.test(f),
+    f !== '.env.example' && /(^|\/)(\.env(\..+)?|\.dev\.vars(\..+)?|.*\.pem|.*\.key)$/.test(f),
   );
   assert.deepEqual(trackedSecretFiles, [], `secret-looking files tracked: ${trackedSecretFiles.join(', ')}`);
 });

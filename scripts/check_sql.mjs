@@ -5,7 +5,7 @@
  * prove the D1 schema and seed are executable and structurally sound.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -33,6 +33,12 @@ db.exec(schemaSql);
 console.log('==> executing db/seed.sql');
 db.exec(seedSql);
 
+const migrations = path.join(ROOT, 'db', 'migrations');
+for (const file of readdirSync(migrations).filter((name) => name.endsWith('.sql')).sort()) {
+  console.log(`==> executing db/migrations/${file}`);
+  db.exec(readFileSync(path.join(migrations, file), 'utf8'));
+}
+
 console.log('==> schema shape');
 const tableNames = db
   .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
@@ -40,6 +46,8 @@ const tableNames = db
   .map((r) => r.name);
 assert(tableNames.includes('schemes'), 'table `schemes` exists');
 assert(tableNames.includes('facilities'), 'table `facilities` exists');
+assert(tableNames.includes('workspace_entries'), 'private workspace entries table exists');
+assert(tableNames.includes('workspace_reports'), 'private workspace reports table exists');
 
 const facilityColumns = new Set(
   db.prepare('PRAGMA table_info(facilities)').all().map((r) => r.name),

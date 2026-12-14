@@ -1,22 +1,40 @@
 {
-  "name": "yojana-setu",
-  "version": "0.1.0",
+  "name": "medize",
   "private": true,
+  "version": "0.1.0",
+  "description": "Medize / Swasthya Setu — Indian government health scheme & facility finder on Cloudflare Workers + D1",
   "type": "module",
-  "scripts": {
-    "test": "echo \"Add vitest tests\" && exit 0",
-    "build": "tsc --noEmit && vite build client",
-    "dev": "vite client",
-    "gate": "npm run build"
+  "engines": {
+    "node": ">=22.5.0"
   },
-  "devDependencies": {
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
-    "typescript": "^5.7.3",
-    "vite": "6.4.6"
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "wrangler dev --ip 127.0.0.1 --port 8787",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit && node node_modules/typescript/bin/tsc -p tsconfig.worker.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "db:seed": "node scripts/scrape_seed.mjs",
+    "db:check": "node scripts/scrape_seed.mjs --check",
+    "db:sql-check": "node scripts/check_sql.mjs",
+    "gate": "bash scripts/gate.sh",
+    "db:local": "bash scripts/d1_local.sh",
+    "gen:fallback": "node scripts/gen_fallback.mjs"
   },
   "dependencies": {
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "jose": "^6.3.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241127.0",
+    "@types/node": "^22.10.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "wrangler": "^3.91.0"
   }
 }

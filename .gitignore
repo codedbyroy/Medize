@@ -1,10 +1,11 @@
 node_modules/
 dist/
-client/dist/
+.wrangler/
+.dev.vars
 .env
 .env.*
-!.env.example
-.wrangler/
-.worktrees/
+*.log
+.DS_Store
 AGENTS.md
 HANDOFF.md
+!.env.example

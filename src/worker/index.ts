@@ -264,6 +264,12 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
+  async scheduled(_controller: { scheduledTime: number; cron: string }, env: Env, _ctx: ExecutionContext): Promise<void> {
+    try {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS sync_meta (key TEXT PRIMARY KEY, value TEXT)").run();
+      await env.DB.prepare("INSERT INTO sync_meta (key, value) VALUES ('last_synced', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(new Date().toISOString()).run();
+    } catch {}
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {

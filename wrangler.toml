@@ -29,6 +29,10 @@ run_worker_first = true
 APP_NAME = "Medize"
 APP_TAGLINE = "Swasthya Setu"
 
+[triggers]
+crons = ["0 2 * * *"]
+
+
 # Local development:
 #   npm run dev:api        # wrangler dev (Worker + D1 local)
 #   npx wrangler d1 execute medize --local --file db/schema.sql

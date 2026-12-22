@@ -176,3 +176,9 @@ html[lang='hi'] .hero-copy h1 { line-height: 1.3; letter-spacing: 0; }
 .platform-nav a[aria-current='page'] { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 0.3em; }
 .command-dialog form { float: none; display: flex; justify-content: flex-end; }
 .activity button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent, white); }
+
+.platform-nav { max-width: 1260px; }
+.catalogue-tabs { display: flex; gap: 8px; margin: 24px 0 12px; flex-wrap: wrap; }
+.catalogue-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+button:not(:disabled):active { transform: translateY(1px); }

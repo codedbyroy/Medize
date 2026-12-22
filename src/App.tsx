@@ -397,6 +397,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
           </div>
         </div>
 
+        <div className="search-bar">
           <input
             className="search"
             aria-label={t.search}
@@ -405,6 +406,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             onChange={(event) => update('q', event.target.value)}
           />
 
+        <button type="button" className="primary search-submit" onClick={() => document.querySelector('.results')?.scrollIntoView({ behavior: 'smooth' })}>{lang === 'hi' ? 'खोजें' : 'Search'}</button>
         <button
           type="button"
           className="more-toggle" data-tip={moreOpen ? t.fewerFilters : t.moreFilters} title={moreOpen ? t.fewerFilters : t.moreFilters}
@@ -414,6 +416,8 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
         >
           {moreOpen ? t.fewerFilters : `${t.moreFilters}${[filters.scheme, filters.q].filter(Boolean).length ? ` (${[filters.scheme, filters.q].filter(Boolean).length})` : ''}`} <ChevronDownIcon />
         </button>
+
+        </div>
 
         <div id="advanced-filters" className={moreOpen ? 'advanced open' : 'advanced'}>
           <span>{t.popularStates}</span>
@@ -539,13 +543,9 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
               <div className="grid">
                 {schemeCards.map((scheme) => (
                   <article className="card" key={scheme.id}>
-                    <h3>{titleOf(scheme)}</h3>
-                    <div className="pills">
-                      <span>{scheme.level === 'state' ? t.levelState : t.levelCentral}</span>
-                      <span>{schemeDisplayCode(scheme.code)}</span>
-                      <span>{scheme.helpline ?? t.india}</span>
-                    </div>
-                    <button className="primary" onClick={() => openItem(scheme)} data-tip={t.check} title={t.check}>{t.check}</button>
+                    <header className="card-header"><span className="card-category">{scheme.level === 'state' ? t.levelState : t.levelCentral}</span><span className="card-icon" aria-hidden="true"><FileTextIcon /></span><h3>{titleOf(scheme)}</h3><p>{schemeDisplayCode(scheme.code)}</p></header>
+                    <div className="card-body"><div><span aria-hidden="true">◉</span><b>{lang === 'hi' ? 'कवरेज' : 'Coverage'}</b><span>{schemeDisplayCode(scheme.code)}</span></div><div><PhoneIcon /><b>{lang === 'hi' ? 'हेल्पलाइन' : 'Helpline'}</b><span>{scheme.helpline ?? t.india}</span></div></div>
+                    <footer className="card-footer"><span>{scheme.helpline ?? t.india}</span><button className="primary" onClick={() => openItem(scheme)} data-tip={t.check} title={t.check}>{t.check}</button></footer>
                   </article>
                 ))}
               </div>
@@ -563,19 +563,15 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             const schemeLabel = codes.length ? `${schemeDisplayCode(codes[0])}${codes.length > 1 ? ` +${codes.length - 1}` : ''}` : t.noSchemeLink;
             return (
               <article className="card" key={facility.id}>
-                <h3>{titleOf(facility)}</h3>
-                <div className="pills">
-                  <span>{facilityTypeLabel(facility.facilityType, lang)}</span>
-                  <span>{schemeLabel}</span>
-                  <span>{cityLabel(facility.city, lang) || facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span>
-                </div>
-                <CardAction
+                <header className="card-header"><span className="card-category">{facilityTypeLabel(facility.facilityType, lang)}</span><span className="card-icon" aria-hidden="true"><FileTextIcon /></span><h3>{titleOf(facility)}</h3><p>{schemeLabel}</p></header>
+                <div className="card-body"><div><span aria-hidden="true">◉</span><b>{lang === 'hi' ? 'स्थान' : 'Location'}</b><span>{cityLabel(facility.city, lang) || facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span></div><div><FileTextIcon /><b>{lang === 'hi' ? 'योजना' : 'Coverage'}</b><span>{schemeLabel}</span></div></div>
+                <footer className="card-footer"><span>{callableNumber(facility) ?? facilityTypeLabel(facility.facilityType, lang)}</span><CardAction
                   facility={facility}
                   lang={lang}
                   label={t.check}
                   callLabel={t.helplineCall}
                   onOpen={() => openItem(facility)}
-                />
+                /></footer>
               </article>
             );
           })}

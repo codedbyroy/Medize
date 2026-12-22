@@ -153,15 +153,16 @@ test('App wiring: assist payload, STATE filter, URL sync and modal assist are pr
   assert.match(read('src/components/DetailsDialog.tsx'), /localStorage\.setItem/);
 });
 
-test('compact cards: title, exactly three pills and one call to action', () => {
+test('reference cards: category, title, details and one call to action', () => {
   const app = read('src/App.tsx');
   const cards = [...app.matchAll(/<article className="card"[\s\S]*?<\/article>/g)].map((m) => m[0]);
   assert.equal(cards.length, 2, 'facility and scheme cards');
   for (const card of cards) {
     assert.match(card, /<h3>/);
-    const pills = card.match(/<div className="pills">([\s\S]*?)<\/div>/);
-    assert.ok(pills, 'pills container');
-    assert.equal((pills[1].match(/<span>/g) || []).length, 3, 'exactly three pills');
+    assert.match(card, /<header className="card-header">/);
+    assert.match(card, /className="card-category"/);
+    assert.match(card, /<div className="card-body">/);
+    assert.match(card, /<footer className="card-footer">/);
     // Exactly one actionable element per card (a <button> or the CardAction CTA).
     const actions = (card.match(/<button/g) || []).length + (card.match(/<CardAction/g) || []).length;
     assert.equal(actions, 1, 'exactly one CTA');

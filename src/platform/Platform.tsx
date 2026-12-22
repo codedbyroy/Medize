@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Lang } from '../lib/filters';
+import { facilityMatches, schemeMatches, stateSchemeCodes, serializeFilters, type Lang } from '../lib/filters';
 import './platform.css';
+import { navigate, useLocationSnapshot } from '../lib/router';
+import { MoonIcon, SunIcon, ChevronDownIcon, ArrowRightIcon, PhoneIcon } from '../components/Icons';
 
 const DistrictFacilities = lazy(() => import('./DistrictFacilities'));
 const Catalogue = lazy(() => import('../App'));
@@ -12,7 +14,7 @@ const labels = {
     districts: 'District facilities', library: 'Health library', home: 'Home', find: 'Find care', assistant: 'Ask the helper', workspace: 'Health workspace',
     emergency: 'Emergency', menu: 'Menu', theme: 'Switch theme', search: 'Open navigation search',
     command: 'Go to a page', placeholder: 'Search pages…', empty: 'No matching pages', loading: 'Loading Medize…',
-    headline: 'Find the care you can access.', intro: 'Explore public health schemes, find facilities near you, and prepare the documents you need before you go.',
+    headline: 'Check health schemes & find care across India.', intro: 'Explore public health schemes, find facilities near you, and prepare the documents you need before you go.',
     preview: 'Explore care options', previewBlurb: 'Start with a scheme or go straight to the service you need.',
     schemes: 'Health schemes', hospitals: 'Hospitals', medicines: 'Jan Aushadhi',
     guide: 'Before you visit', guideIntro: 'Take the details you need to the right place.',
@@ -32,7 +34,7 @@ const labels = {
     districts: 'ज़िलावार केंद्र', library: 'स्वास्थ्य जानकारी', home: 'मुखपृष्ठ', find: 'स्वास्थ्य सेवाएँ खोजें', assistant: 'सहायक से पूछें', workspace: 'स्वास्थ्य रिकॉर्ड',
     emergency: 'आपातकाल', menu: 'मेनू', theme: 'रंग थीम बदलें', search: 'पृष्ठ खोजें',
     command: 'किसी पृष्ठ पर जाएँ', placeholder: 'पृष्ठ खोजें…', empty: 'कोई पृष्ठ नहीं मिला', loading: 'Medize खुल रहा है…',
-    headline: 'अपने लिए स्वास्थ्य सेवाएँ खोजें।', intro: 'सरकारी स्वास्थ्य योजनाएँ देखें, नज़दीकी केंद्र खोजें और जाने से पहले ज़रूरी दस्तावेज़ तैयार करें।',
+    headline: 'भारत में स्वास्थ्य योजनाएँ और केंद्र तुरंत खोजें।', intro: 'सरकारी स्वास्थ्य योजनाएँ देखें, नज़दीकी केंद्र खोजें और जाने से पहले ज़रूरी दस्तावेज़ तैयार करें।',
     preview: 'स्वास्थ्य सेवाएँ देखें', previewBlurb: 'किसी योजना से शुरू करें या सीधे ज़रूरी सेवा चुनें।',
     schemes: 'स्वास्थ्य योजनाएँ', hospitals: 'अस्पताल', medicines: 'जन औषधि',
     guide: 'जाने से पहले', guideIntro: 'सही केंद्र पर ज़रूरी जानकारी लेकर जाएँ।',
@@ -58,18 +60,10 @@ function savePreference(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* Preferences are optional. */ }
 }
 
-function Ecg() {
-  return (
-    <svg className="ecg" viewBox="0 0 330 80" aria-hidden="true">
-      <path className="ecg-guide" d="M0 20h330M0 40h330M0 60h330M30 0v80M75 0v80M120 0v80M165 0v80M210 0v80M255 0v80M300 0v80"/>
-      <path className="ecg-line" pathLength="100" d="M0 43h68l13-9 11 9h23l12 9 11-39 14 54 10-24h28l15-12 15 12h110"/>
-    </svg>
-  );
-}
-
 export default function Platform() {
-  const path = location.pathname.replace(/\/$/, '') || '/';
-  const params = new URLSearchParams(location.search);
+  const snapshot = useLocationSnapshot();
+  const path = snapshot.pathname.replace(/\/$/, '') || '/';
+  const params = new URLSearchParams(snapshot.search);
   const catalogue = path === '/catalogue' || (path === '/' && ['state', 'type', 'scheme', 'q'].some((key) => params.has(key)));
   const requested = params.get('lang');
   const lang: Lang = requested === 'hi' || (requested !== 'en' && preference('medize-language') === 'hi') ? 'hi' : 'en';
@@ -77,6 +71,18 @@ export default function Platform() {
   const [theme, setTheme] = useState(() => preference('medize-theme') === 'dark' ? 'dark' : 'light');
   const [menu, setMenu] = useState(false);
   const [query, setQuery] = useState('');
+  const [data, setData] = useState<typeof import('../data/catalog') | null>(null);
+  const [state, setState] = useState('');
+  const [type, setType] = useState('');
+  const [scheme, setScheme] = useState('');
+  const [active, setActive] = useState(0);
+  useEffect(() => { if (path === '/' || menu) void import('../data/catalog').then(setData); }, [path, menu]);
+  const openCommands = () => { void import('../data/catalog').then(setData); commands.current?.showModal(); };
+  const extraStates = [['AN','Andaman and Nicobar Islands','अंडमान और निकोबार द्वीप समूह'],['CH','Chandigarh','चंडीगढ़'],['DN','Dadra and Nagar Haveli and Daman and Diu','दादरा और नगर हवेली और दमन और दीव'],['LD','Lakshadweep','लक्षद्वीप'],['MN','Manipur','मणिपुर'],['ML','Meghalaya','मेघालय'],['MZ','Mizoram','मिज़ोरम'],['NL','Nagaland','नागालैंड'],['SK','Sikkim','सिक्किम'],['TR','Tripura','त्रिपुरा'],['UK','Uttarakhand','उत्तराखंड']].map(([code,nameEn,nameHi]) => ({code,nameEn,nameHi}));
+  const states = [...(data?.fallbackStates ?? []), ...extraStates].sort((a,b) => (lang === 'hi' ? a.nameHi : a.nameEn).localeCompare(lang === 'hi' ? b.nameHi : b.nameEn, lang));
+  const filters = { state, type, scheme, q: '', lang };
+  const matches = data?.fallbackFacilities.filter(f => facilityMatches(f, filters, stateSchemeCodes(data.fallbackSchemes))).length;
+  const schemeCount = data?.fallbackSchemes.filter(s => schemeMatches(s, filters)).length;
   const commands = useRef<HTMLDialogElement>(null);
   const target = (url: string) => {
     const link = new URL(url, location.origin);
@@ -87,6 +93,8 @@ export default function Platform() {
     [t.home, '/'], [t.find, '/catalogue'], [t.assistant, '/catalogue#eligibility-helper'],
     [t.workspace, '/workspace'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.emergency, '/#emergency'],
   ];
+
+  const results = [...pages, ...(data?.fallbackSchemes.map(s => [lang === 'hi' ? s.nameHi : s.nameEn, '/catalogue?scheme=' + s.code]) ?? []), ...states.map(s => [lang === 'hi' ? s.nameHi : s.nameEn, '/catalogue?state=' + s.code]), ...(lang === 'hi' ? [['108 एम्बुलेंस','tel:108'],['112 आपातकाल','tel:112'],['104 चिकित्सा सलाह','tel:104'],['14555 PM-JAY हेल्पलाइन','tel:14555']] : [['108 Ambulance','tel:108'],['112 Emergency','tel:112'],['104 Medical advice','tel:104'],['14555 PM-JAY helpline','tel:14555']])].filter(([label]) => label.toLowerCase().includes(query.toLowerCase()));
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -105,7 +113,7 @@ export default function Platform() {
     function onKey(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
       event.preventDefault();
-      if (!commands.current?.open) commands.current?.showModal();
+      if (!commands.current?.open) openCommands();
       else commands.current.close();
     }
     window.addEventListener('keydown', onKey);
@@ -115,35 +123,42 @@ export default function Platform() {
   function switchLanguage() {
     const link = new URL(location.href);
     link.searchParams.set('lang', lang === 'en' ? 'hi' : 'en');
-    location.assign(link);
+    navigate(link.pathname + link.search + link.hash, true);
   }
 
   return (
-    <>
+    <div onClick={(event) => {
+      const anchor = (event.target as HTMLElement).closest('a');
+      if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || anchor.target || anchor.hasAttribute('download')) return;
+      const url = new URL(anchor.href, location.href);
+      if (url.origin !== location.origin || url.pathname === '/workspace/private' || url.pathname.startsWith('/cdn-cgi/') || url.pathname.startsWith('/api/')) return;
+      event.preventDefault(); navigate(url.pathname + url.search + url.hash); setMenu(false);
+    }}>
       <header className="platform-header">
         <div className="platform-nav">
           <a className="platform-brand" href={target('/')}><span className="brand-symbol" aria-hidden="true" /> Medize</a>
           <button className="platform-menu" aria-expanded={menu} aria-controls="primary-navigation" onClick={() => setMenu(!menu)}>{t.menu}</button>
           <nav id="primary-navigation" className={menu ? 'nav-links shown' : 'nav-links'}>
-            {pages.slice(1, 6).map(([label, url]) => <a key={url} href={target(url)}>{label}</a>)}
+            {[[t.find, '/catalogue'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.workspace, '/workspace']].map(([label, url]) => <a key={url} href={target(url)} aria-current={path === url ? 'page' : undefined}>{label}</a>)}
           </nav>
           <div className="nav-tools">
-            <button onClick={() => commands.current?.showModal()} aria-label={t.search} className="command-trigger">Ctrl / ⌘ K</button>
-            <button onClick={switchLanguage} aria-label={lang === 'en' ? 'हिन्दी' : 'English'}>{lang === 'en' ? 'हिन्दी' : 'EN'}</button>
-            <button aria-label={t.theme} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z" /></svg>
+            <button onClick={openCommands} aria-label={t.search} className="command-trigger">Ctrl / ⌘ K</button>
+            <button onClick={switchLanguage} aria-label={lang === 'en' ? 'हिन्दी' : 'English'}>{lang === 'en' ? 'हिन्दी' : 'English'}</button>
+            <button aria-label={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+              {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
             </button>
           </div>
         </div>
       </header>
 
-      <dialog ref={commands} className="command-dialog" aria-label={t.command} onClose={() => setQuery('')}>
-        <form method="dialog"><button aria-label={lang === 'en' ? 'Close search' : 'खोज बंद करें'}>×</button></form>
-        <label>{t.command}<input value={query} placeholder={t.placeholder} onChange={(event) => setQuery(event.target.value)} /></label>
-        <ul>{pages.filter(([label]) => label.toLowerCase().includes(query.toLowerCase())).map(([label, url]) => (
-          <li key={url}><a href={target(url)} onClick={() => commands.current?.close()}>{label}</a></li>
-        ))}</ul>
-        {!pages.some(([label]) => label.toLowerCase().includes(query.toLowerCase())) && <p>{t.empty}</p>}
+      <dialog ref={commands} className="command-dialog" aria-label={t.command} onClose={() => { setQuery(''); setActive(0); }} onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setActive(n => (n + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % (results.length || 1)); }
+        if (event.key === 'Enter' && results[active]) { event.preventDefault(); const url = results[active][1]; commands.current?.close(); if (url.startsWith('tel:')) location.href = url; else navigate(target(url)); }
+      }}>
+        <form method="dialog"><button aria-label={lang === 'hi' ? 'खोज बंद करें' : 'Close search'}>×</button></form>
+        <label>{t.command}<input autoFocus value={query} placeholder={t.placeholder} onChange={event => { setQuery(event.target.value); setActive(0); }} /></label>
+        <ul className="command-list">{results.map(([label,url], index) => <li key={url} data-active={index === active}><a href={url.startsWith('tel:') ? url : target(url)} onMouseEnter={() => setActive(index)} onClick={() => commands.current?.close()}>{label}</a></li>)}</ul>
+        {!results.length && <p>{t.empty}</p>}
       </dialog>
 
       <Suspense fallback={<p className="platform-content" role="status">{t.loading}</p>}>
@@ -152,39 +167,27 @@ export default function Platform() {
             <section className="landing-hero">
               <div className="hero-copy">
                 <h1>{t.headline}</h1>
-                <p>{t.intro}</p>
-                <div className="hero-actions">
-                  <a className="platform-button" href={target('/catalogue')}>{t.find} <span aria-hidden="true">→</span></a>
-                  <a className="secondary-button" href={target('/#emergency')}>{t.emergency}</a>
-                </div>
+                <p>{lang === 'en' ? 'Explore PM-JAY, CGHS, ECHS, ESIC and state schemes for free, without login, in English and Hindi.' : 'PM-JAY, CGHS, ECHS, ESIC और राज्य योजनाएँ निःशुल्क, बिना लॉगिन, अंग्रेज़ी और हिन्दी में देखें।'}</p>
+                <p className="proof-strip">{lang === 'en' ? '166,960 public facilities · 653 districts · 36 states & UTs · 22 schemes' : '166,960 सार्वजनिक केंद्र · 653 ज़िले · 36 राज्य और केंद्र शासित प्रदेश · 22 योजनाएँ'}</p>
+                <div className="hero-actions"><a className="platform-button" href={target('/catalogue')}>{lang === 'en' ? 'Find care now' : 'सेवा खोजें'} <ArrowRightIcon /></a><a className="secondary-button" href={target('/workspace')}>{lang === 'en' ? 'Try sample workspace' : 'नमूना रिकॉर्ड आज़माएँ'}</a></div>
               </div>
-              <div className="hero-preview">
-                <Ecg />
-                <h2>{t.preview}</h2>
-                <p>{t.previewBlurb}</p>
-                {[[t.schemes, '/catalogue'], [t.hospitals, '/catalogue?type=hospital'], [t.medicines, '/catalogue?type=jan_aushadhi'], [t.districts, '/facilities']].map(([label, url]) => (
-                  <a key={url} href={target(url)}>{label}<span aria-hidden="true">↗</span></a>
-                ))}
+              <div className="finder-card">
+                <h2>{lang === 'en' ? 'Instant Care Finder' : 'तुरंत स्वास्थ्य सेवा खोजें'}</h2>
+                <label>{lang === 'en' ? 'State / UT' : 'राज्य / केंद्र शासित प्रदेश'}<select value={state} onChange={e => setState(e.target.value)}><option value="">{lang === 'en' ? 'All India' : 'पूरा भारत'}</option>{states.map(s => <option key={s.code} value={s.code}>{lang === 'hi' ? s.nameHi : s.nameEn}</option>)}</select></label>
+                <div className="finder-chips">{[['hospital','Hospital','अस्पताल'],['jan_aushadhi','Jan Aushadhi','जन औषधि'],['blood_bank','Blood bank','रक्त केंद्र'],['helpline','Helpline','हेल्पलाइन']].map(([code,en,hi]) => <button key={code} aria-pressed={type === code} onClick={() => setType(type === code ? '' : code)}>{lang === 'hi' ? hi : en}</button>)}</div>
+                <div className="finder-chips">{[['PMJAY','PM-JAY'],['CGHS','CGHS'],['ECHS','ECHS'],['ESIC','ESIC']].map(([code,label]) => <button key={code} aria-pressed={scheme === code} onClick={() => setScheme(scheme === code ? '' : code)}>{label}</button>)}</div>
+                <p className="finder-count">{data ? `${matches} ${lang === 'en' ? 'offline catalogue facilities' : 'ऑफ़लाइन सूची केंद्र'} · ${schemeCount} ${lang === 'en' ? 'schemes' : 'योजनाएँ'}` : t.loading}</p>
+                <a className="platform-button" href={'/catalogue?' + serializeFilters(filters)}>{lang === 'en' ? 'Show matching care' : 'मिलती सेवाएँ देखें'} <ArrowRightIcon /></a>
+                <div className="finder-shortcuts"><a href={target('/facilities')}>{lang === 'hi' ? '166,960 ज़िलावार केंद्र देखें →' : 'Browse 166,960 district facilities →'}</a><a href={target('/catalogue?scheme=PMJAY')}>{lang === 'hi' ? 'PM-JAY दस्तावेज़ सूची →' : 'PM-JAY checklist →'}</a></div>
               </div>
             </section>
-            <section className="visit-guide">
-              <h2>{t.guide}</h2><p>{t.guideIntro}</p>
-              <ol>{t.steps.map((step) => <li key={step}>{step}</li>)}</ol>
-            </section>
-            <div className="landing-features">
-              <section><h2>{t.helper}</h2><p>{t.helperBody}</p><a href={target('/catalogue#eligibility-helper')}>{t.assistant} →</a></section>
-              <section><h2>{t.personal}</h2><p>{t.personalBody}</p><a href={target('/workspace')}>{t.workspace} →</a></section>
-            </div>
-            <section className="emergency-panel" id="emergency">
-              <div><h2>{t.urgent}</h2><p>{t.urgentBody}</p></div>
-              <a className="secondary-button" href="tel:112">{t.general} · 112</a>
-              <a className="secondary-button" href="tel:108">{t.ambulance} · 108</a>
-            </section>
-            <section className="faq"><h2>{t.faq}</h2>{t.questions.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
+            <section className="visit-guide"><h2>{t.guide}</h2><div className="workflow-strip">{(lang === 'en' ? ['Find empanelled care','Pack documents & copy for WhatsApp','Track your visit in sample workspace'] : ['सूचीबद्ध केंद्र खोजें','दस्तावेज़ तैयार करें और WhatsApp के लिए कॉपी करें','नमूना रिकॉर्ड में अपनी यात्रा दर्ज करें']).map(step => <p key={step}>{step}</p>)}</div></section>
+            <div className="landing-features"><section><h2>{t.helper}</h2><p>{t.helperBody}</p><p><a href={target('/catalogue#eligibility-helper')}>{lang === 'hi' ? 'मुझे कौन से दस्तावेज़ चाहिए? →' : 'What documents do I need? →'}</a></p><p><a href={target('/catalogue#eligibility-helper')}>{lang === 'hi' ? 'क्या मैं PM-JAY के लिए पात्र हूँ? →' : 'Am I eligible for PM-JAY? →'}</a></p></section><section id="emergency" className="emergency-banner"><h2>{t.urgent}</h2><div className="emergency-grid">{(lang === 'hi' ? [['108','एम्बुलेंस'],['112','आपातकाल'],['104','चिकित्सा सलाह'],['14555','PM-JAY हेल्पलाइन']] : [['108','Ambulance'],['112','Emergency'],['104','Medical advice'],['14555','PM-JAY helpline']]).map(([number,label]) => <a href={'tel:' + number} key={number}><PhoneIcon /> {number} · {label}</a>)}</div></section></div>
+            <section className="faq"><h2>{t.faq}</h2>{[...(lang === 'en' ? [['Is Medize free without login?','Yes. Browse without an account.'],['How do I verify eligibility?','Confirm eligibility with the official scheme or provider.'],['Is my information private and is AI optional?','The catalogue helper works without AI. Optional AI sends your question to the named provider.'],['Can I use it offline?','The offline catalogue is a limited fallback; availability depends on your connection and cached resources.']] : [['क्या यह मुफ़्त और बिना लॉगिन है?','हाँ, बिना खाते के जानकारी देखें।'],['पात्रता की पुष्टि कैसे करें?','आधिकारिक योजना या प्रदाता से पुष्टि करें।'],['क्या मेरी जानकारी निजी है और AI वैकल्पिक है?','सूची सहायक बिना AI चलता है। वैकल्पिक AI आपका सवाल बताए गए प्रदाता को भेजता है।'],['क्या यह ऑफ़लाइन चलेगा?','ऑफ़लाइन सूची सीमित है और उपलब्धता कनेक्शन तथा कैश पर निर्भर है।']])].map(([q,a]) => <details className="faq-item" key={q}><summary>{q}<span className="faq-chevron"><ChevronDownIcon /></span></summary><p>{a}</p></details>)}</section>
           </main>
         )}
       </Suspense>
-      <footer className="platform-footer"><b>Medize · Swasthya Setu</b><span>{t.footer}</span></footer>
-    </>
+      <footer className="platform-footer platform-footer-grid"><b>Medize · Swasthya Setu</b><span>{t.footer}. {lang === 'hi' ? 'स्रोत: MoHFW NIN, Kerala eHealth, NIC HealthGIS और PM-JAY। आधिकारिक प्रदाता से विवरण की पुष्टि करें। बिना लॉगिन जानकारी देखें।' : 'Sources: MoHFW NIN, Kerala eHealth, NIC HealthGIS and PM-JAY. Verify details with the official provider. Browse without login.'} <a href="tel:112">{lang === 'hi' ? 'आपातकाल 112' : 'Emergency 112'}</a> · <a href="tel:108">{lang === 'hi' ? 'एम्बुलेंस 108' : 'Ambulance 108'}</a> · <a href={target('/facilities')}>{lang === 'hi' ? 'ज़िला निर्देशिका' : 'District directory'}</a> · <a href={target('/health-guide')}>{lang === 'hi' ? 'यात्रा मार्गदर्शिका' : 'Visit guide'}</a> · <a href="tel:104">104</a> · <a href="tel:14555">14555</a></span></footer>
+    </div>
   );
 }

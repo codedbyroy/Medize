@@ -29,7 +29,7 @@ export function isEntry(value: unknown): value is EntryInput {
       value === undefined || (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5)
     );
   }
-  if (entry.kind === 'emergency') return typeof entry.phone === 'string' && /^\+?[0-9]{7,15}$/.test(entry.phone);
+  if (entry.kind === 'emergency') return typeof entry.phone === 'string' && /^\+?[0-9]{3,15}$/.test(entry.phone);
   if (typeof entry.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)) return false;
   return entry.kind === 'appointment' || (entry.kind === 'medication'
     && (entry.dosage === undefined || (typeof entry.dosage === 'string' && entry.dosage.length <= 120))

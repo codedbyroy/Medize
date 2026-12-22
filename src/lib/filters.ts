@@ -32,12 +32,14 @@ export function parseFilters(search: string): Filters {
   const state = params.get('state') ?? '';
   const type = params.get('type') ?? '';
   const scheme = params.get('scheme') ?? '';
+  let savedHindi = false;
+  try { savedHindi = localStorage.getItem('medize-language') === 'hi'; } catch { /* Storage is optional. */ }
   return {
     state: STATE_PATTERN.test(state) ? state : '',
     type: (FACILITY_TYPES as string[]).includes(type) ? type : '',
     scheme: SCHEME_PATTERN.test(scheme) ? scheme : '',
     q: (params.get('q') ?? '').slice(0, 200),
-    lang: params.get('lang') === 'hi' ? 'hi' : 'en',
+    lang: params.get('lang') === 'hi' || (!params.has('lang') && savedHindi) ? 'hi' : 'en',
   };
 }
 

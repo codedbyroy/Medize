@@ -7,9 +7,9 @@ const Reports = lazy(() => import('./Reports'));
 const copy = {
   en: {
     title: 'Your health workspace', intro: 'Keep your everyday health records in one place.',
-    waiting: 'Checking private access…', locked: 'Private access requires a configured Cloudflare Access account.',
-    demo: 'Try with sample data', demoNotice: 'Sample workspace. Use fictional information. Changes are discarded when you leave.',
-    signIn: 'Open private workspace', exit: 'Exit sample workspace', signOut: 'Sign out', active: 'Private workspace',
+    waiting: 'Checking private access…', locked: 'Private access requires sign in.',
+    demo: 'Try with sample data', demoNotice: 'Sample mode — fictional records stored in this tab only. Do not enter real IDs.',
+    signIn: 'Sign in for private sync', exit: 'Exit sample workspace', signOut: 'Sign out', active: 'Private workspace',
     metric: 'Health tracker', medication: 'Medications', appointment: 'Appointments', journal: 'Wellness journal', emergency: 'Emergency contacts',
     phone: 'Contact number', dosage: 'Prescribed dosage', notesEmergency: 'Personal information to share in an emergency',
     upcoming: 'Upcoming', past: 'Past', anyDay: 'All dates', calendar: 'Download calendar reminder',
@@ -21,7 +21,7 @@ const copy = {
     edit: 'Edit', remove: 'Delete', clear: 'Delete all entries', confirm: 'Permanently delete all entries from this workspace?',
     date: 'Date', time: 'Time', titleField: 'Name or title', detail: 'Notes', value: 'Measurement', measure: 'Metric',
     status: 'Status', planned: 'Planned', taken: 'Taken', missed: 'Missed', manual: 'Manually entered',
-    weekly: '7 days', monthly: '30 days', all: 'All dates', chart: 'Measurement history', export: 'Export measurements as CSV',
+    weekly: '7 days', monthly: '30 days', all: 'All dates', chart: 'Measurement history', export: 'Export filtered measurements as CSV',
     saving: 'Saving…', failed: 'Could not save that change. Check your connection and try again.', invalid: 'Check the entry values and date.',
     medicationNote: 'Record your prescribed dosage in the notes. Ask your prescriber about changes.',
     appointmentNote: 'This records your plans. Confirm bookings and schedule changes directly with the provider.',
@@ -30,9 +30,9 @@ const copy = {
   },
   hi: {
     title: 'आपका स्वास्थ्य रिकॉर्ड', intro: 'अपने रोज़ के स्वास्थ्य रिकॉर्ड एक जगह रखें।',
-    waiting: 'निजी पहुँच जाँची जा रही है…', locked: 'निजी रिकॉर्ड के लिए Cloudflare Access खाता ज़रूरी है।',
-    demo: 'नमूना रिकॉर्ड आज़माएँ', demoNotice: 'यह नमूना है। काल्पनिक जानकारी ही डालें। यहाँ से जाने पर बदलाव मिट जाते हैं।',
-    signIn: 'निजी रिकॉर्ड खोलें', exit: 'नमूने से बाहर निकलें', signOut: 'साइन आउट करें', active: 'निजी रिकॉर्ड',
+    waiting: 'निजी पहुँच जाँची जा रही है…', locked: 'निजी रिकॉर्ड के लिए साइन इन करें।',
+    demo: 'नमूना रिकॉर्ड आज़माएँ', demoNotice: 'नमूना मोड — काल्पनिक रिकॉर्ड केवल इस टैब में सहेजे जाते हैं। असली पहचान संख्या दर्ज न करें।',
+    signIn: 'निजी सिंक के लिए साइन इन करें', exit: 'नमूने से बाहर निकलें', signOut: 'साइन आउट करें', active: 'निजी रिकॉर्ड',
     metric: 'स्वास्थ्य माप', medication: 'दवाएँ', appointment: 'मुलाक़ातें', journal: 'स्वास्थ्य डायरी', emergency: 'आपातकालीन संपर्क',
     phone: 'संपर्क नंबर', dosage: 'डॉक्टर की बताई खुराक', notesEmergency: 'आपातकाल में बताने के लिए निजी जानकारी',
     upcoming: 'आने वाली', past: 'पिछली', anyDay: 'सभी तारीखें', calendar: 'कैलेंडर रिमाइंडर डाउनलोड करें',
@@ -44,7 +44,7 @@ const copy = {
     edit: 'संपादित करें', remove: 'हटाएँ', clear: 'सभी रिकॉर्ड हटाएँ', confirm: 'इस रिकॉर्ड क्षेत्र की सभी प्रविष्टियाँ स्थायी रूप से हटाएँ?',
     date: 'तारीख', time: 'समय', titleField: 'नाम या शीर्षक', detail: 'नोट्स', value: 'माप', measure: 'माप का प्रकार',
     status: 'स्थिति', planned: 'तय', taken: 'ली गई', missed: 'छूट गई', manual: 'खुद दर्ज किया गया',
-    weekly: '7 दिन', monthly: '30 दिन', all: 'सभी तारीखें', chart: 'पिछले माप', export: 'माप CSV में डाउनलोड करें',
+    weekly: '7 दिन', monthly: '30 दिन', all: 'सभी तारीखें', chart: 'पिछले माप', export: 'चुने हुए माप CSV में डाउनलोड करें',
     saving: 'सहेजा जा रहा है…', failed: 'बदलाव सहेजे नहीं गए। कनेक्शन जाँचकर फिर कोशिश करें।', invalid: 'प्रविष्टि और तारीख जाँचें।',
     medicationNote: 'डॉक्टर की बताई खुराक नोट में लिखें। बदलाव के लिए डॉक्टर से पूछें।',
     appointmentNote: 'यह आपकी योजना का रिकॉर्ड है। बुकिंग या समय बदलने की पुष्टि सीधे प्रदाता से करें।',
@@ -67,6 +67,9 @@ function samples(lang: Lang): Entry[] {
     ...[7.5, 6.8, 7.2, 8, 7.4].map((value, i): Entry => (
       { id: crypto.randomUUID(), kind: 'metric', metric: 'sleep', value, date: dayAt(i - 5) }
     )),
+    ...([['systolic', 120], ['diastolic', 80], ['glucose', 95]] as const).map(([metric, value]): Entry => ({ id: crypto.randomUUID(), kind: 'metric', metric, value, date: dayAt() })),
+    { id: crypto.randomUUID(), kind: 'medication', date: dayAt(), title: 'Sample medication', detail: 'Fictional example', time: '09:00', dosage: 'Example dose', status: 'planned' },
+    { id: crypto.randomUUID(), kind: 'emergency', date: dayAt(), title: 'Sample contact', detail: 'Fictional contact', phone: '0000000000' },
     { id: crypto.randomUUID(), kind: 'appointment', date: dayAt(2), title: copy[lang].sample[1], detail: '', time: '11:30' },
     { id: crypto.randomUUID(), kind: 'journal', date: dayAt(), title: copy[lang].sample[2], detail: '' },
   ];
@@ -84,11 +87,14 @@ function downloadText(content: string, type: string, filename: string) {
 function calendarReminder(entry: Extract<Entry, { kind: 'appointment' | 'medication' }>) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const start = entry.date.replace(/-/g, '') + 'T' + entry.time.replace(':', '') + '00';
+  const endDate = new Date(`${entry.date}T${entry.time}:00`);
+  endDate.setMinutes(endDate.getMinutes() + 30);
+  const end = [endDate.getFullYear(), String(endDate.getMonth() + 1).padStart(2, '0'), String(endDate.getDate()).padStart(2, '0')].join('') + 'T' + [endDate.getHours(), endDate.getMinutes(), endDate.getSeconds()].map((part) => String(part).padStart(2, '0')).join('');
   // Use a generic title so exported reminders do not reveal a prescription or clinic.
   const title = entry.kind === 'appointment' ? 'Appointment reminder' : 'Medication reminder';
   downloadText([
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Medize//Personal reminders//EN',
-    'BEGIN:VEVENT', `UID:${entry.id}@medize`, `DTSTAMP:${stamp}`, `DTSTART:${start}`,
+    'BEGIN:VEVENT', `UID:${entry.id}@medize`, `DTSTAMP:${stamp}`, `DTSTART:${start}`, `DTEND:${end}`,
     `SUMMARY:${title}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY',
     `DESCRIPTION:${title}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n'), 'text/calendar', 'medize-reminder.ics');
@@ -109,6 +115,7 @@ export default function Workspace({ lang }: { lang: Lang }) {
   const [period, setPeriod] = useState(7);
   const [editor, setEditor] = useState<Entry | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   const [canSignIn, setCanSignIn] = useState(false);
   const [scheduleDay, setScheduleDay] = useState('');
@@ -130,23 +137,45 @@ export default function Workspace({ lang }: { lang: Lang }) {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' } as const;
+    const openSample = () => {
+      let saved: Entry[] | null = null;
+      try {
+        const raw = sessionStorage.getItem('medize-sample-workspace');
+        if (raw !== null) {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.every((item) => isEntry(item) && 'id' in item && typeof item.id === 'string')) saved = parsed as Entry[];
+        }
+      } catch { /* Storage may be unavailable. */ }
+      setEntries(saved ?? samples(lang));
+      setMode('sample');
+    };
     fetch('/api/workspace-status', options)
-      .then((response) => response.json())
-      .then((data) => { if (!controller.signal.aborted) setCanSignIn(data.configured === true); })
-      .catch(() => {});
-    fetch(endpoint, options)
       .then(async (response) => {
-        if (response.status === 401 || response.redirected) setCanSignIn(true);
-        if (!response.ok || response.redirected) throw new Error();
-        const result: Entry[] = await response.json();
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        setCanSignIn(data.configured === true);
+        if (data.configured !== true) {
+          openSample();
+          return;
+        }
+        const entriesResponse = await fetch(endpoint, options);
+        if (!entriesResponse.ok || entriesResponse.redirected) throw new Error();
+        const result: Entry[] = await entriesResponse.json();
         if (!controller.signal.aborted) {
           setEntries(result);
           setMode('private');
         }
       })
-      .catch(() => { if (!controller.signal.aborted) setMode('locked'); });
+      .catch(() => { if (!controller.signal.aborted) openSample(); });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (mode === 'sample') {
+      try { sessionStorage.setItem('medize-sample-workspace', JSON.stringify(entries)); } catch { /* Storage may be unavailable. */ }
+    }
+  }, [entries, mode]);
 
   async function mutate(id: string | undefined, entry?: EntryInput) {
     if (busy) return;
@@ -234,7 +263,7 @@ export default function Workspace({ lang }: { lang: Lang }) {
         <div className="workspace-notice">
           <p>{mode === 'sample' ? t.demoNotice : t.active}</p>
           {mode === 'sample'
-            ? <button disabled={busy} onClick={() => { setEntries([]); setEditor(null); setError(''); setCoordinates(''); setLocationError(false); setMode('locked'); }}>{t.exit}</button>
+            ? canSignIn && <a href={`/workspace/private?lang=${lang}`}>{t.signIn}</a>
             : <a href="/cdn-cgi/access/logout">{t.signOut}</a>}
         </div>
         <nav className="workspace-tabs" aria-label={t.title}>
@@ -248,9 +277,14 @@ export default function Workspace({ lang }: { lang: Lang }) {
             {section === 'medication' && <p>{t.medicationNote}</p>}
             {section === 'appointment' && <p>{t.appointmentNote}</p>}
             {section === 'emergency' && <>
-              <p>{t.emergencyNote} <a href="tel:112">{lang === 'hi' ? '112 पर कॉल करें' : 'Call 112'}</a></p>
+              <p>{t.emergencyNote} <a href="tel:108">108</a> · <a href="tel:112">112</a></p>
               {navigator.geolocation && <p>{t.locationHelp} <button onClick={showLocation}>{t.getLocation}</button></p>}
-              {coordinates && <p role="status">{coordinates}</p>}
+              {coordinates && <div role="status"><p>{coordinates}</p>
+                <button onClick={() => void navigator.clipboard.writeText(coordinates)}>{lang === 'hi' ? 'निर्देशांक कॉपी करें' : 'Copy coordinates'}</button>{' '}
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer">{lang === 'hi' ? 'मैप में खोलें' : 'Open in Maps'}</a>{' · '}
+                <a href={`sms:?body=${encodeURIComponent(coordinates)}`}>{lang === 'hi' ? 'SMS से साझा करें' : 'Share via SMS'}</a>{' · '}
+                <a href={`https://wa.me/?text=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer">{lang === 'hi' ? 'WhatsApp से साझा करें' : 'Share via WhatsApp'}</a>
+              </div>}
               {locationError && <p role="alert">{t.locationError}</p>}
             </>}
             {scheduled && <div className="chart-filters">
@@ -296,12 +330,18 @@ export default function Workspace({ lang }: { lang: Lang }) {
                   ))}
                 </div>
               </div>
-              {!!history.length && <figure className="measurement-chart"><figcaption>{t.chart} · {metrics[metric]}</figcaption>
-                <ol>{history.slice(-14).map((entry) => (
-                  <li key={entry.id}><time dateTime={entry.date}>{entry.date.slice(5)}</time><meter min={0} max={maximum} value={entry.value} aria-label={title(entry)} /><span>{entry.value}</span></li>
-                ))}</ol>
+              {!!history.length && <figure className="measurement-chart"><figcaption>{t.chart} · {metricLabel(metric)} ({metrics[metric]})</figcaption>
+                {history.length > 14 && <p>{lang === 'hi' ? `कुल ${history.length} में से नवीनतम 14` : `Showing latest 14 of ${history.length}`}</p>}
+                <p style={{ fontVariantNumeric: 'tabular-nums' }}>0 – {maximum} {metrics[metric]}</p>
+                <svg role="img" aria-label={history.slice(-14).map((entry) => `${entry.date}: ${entry.value} ${metrics[metric]}`).join('; ')} viewBox={`0 0 700 220`} style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}>
+                  {history.slice(-14).map((entry, i, shown) => {
+                    const width = 680 / shown.length;
+                    const height = 150 * entry.value / maximum;
+                    return <g key={entry.id}><rect x={10 + i * width} y={160 - height} width={Math.max(2, width - 5)} height={height} fill="currentColor" /><text x={10 + i * width} y="180" fontSize="10">{entry.date.slice(5)}</text><title>{title(entry)} · {entry.date}</title></g>;
+                  })}
+                </svg>
               </figure>}
-              {entries.some((entry) => entry.kind === 'metric') && <button onClick={() => exportCsv(entries)}>{t.export}</button>}
+              {!!history.length && <button onClick={() => exportCsv(visible)}>{t.export}</button>}
             </>}
             {!visible.length && <p>{t.empty}</p>}
             <ul className="workspace-entries">{visible.map((entry) => (
@@ -322,7 +362,7 @@ export default function Workspace({ lang }: { lang: Lang }) {
             <h2>{t.recent}</h2>
             {!sorted.length && <p>{t.empty}</p>}
             <ul>{sorted.slice(0, 5).map((entry) => <li key={entry.id}><time dateTime={entry.date}>{entry.date}</time><span>{title(entry)}</span></li>)}</ul>
-            {!!entries.length && <button disabled={busy} onClick={() => { if (window.confirm(t.confirm)) void mutate(undefined); }}>{t.clear}</button>}
+            {!!entries.length && (confirmDelete ? <div role="group" aria-label={lang === 'hi' ? 'सभी रिकॉर्ड हटाएँ?' : 'Delete all entries?'}><span>{lang === 'hi' ? 'सभी रिकॉर्ड हटाएँ?' : 'Delete all entries?'}</span> <button disabled={busy} onClick={() => setConfirmDelete(false)}>{lang === 'hi' ? 'रद्द करें' : 'Cancel'}</button> <button disabled={busy} onClick={() => { setConfirmDelete(false); void mutate(undefined); }}>{lang === 'hi' ? 'हटाने की पुष्टि करें' : 'Confirm delete'}</button></div> : <button disabled={busy} onClick={() => setConfirmDelete(true)}>{t.clear}</button>)}
           </aside>
         </div>
         {mode === 'private' && <Suspense fallback={<p role="status">{t.waiting}</p>}><Reports lang={lang} /></Suspense>}

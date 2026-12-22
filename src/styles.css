@@ -1,23 +1,15 @@
 /* Medize / Swasthya Setu — navy and teal palette. */
 :root {
-  --bg: #081720;
-  --surface: #122630;
-  --surface-2: #193643;
-  --line: #334155;
-  --line-strong: #64748b;
-  --text: #f8fafc;
-  --muted: #b0c9cd;
-  --subtle: #cbd5e1;
-  --accent: #69e2d0;
-  --accent-solid: #69e2d0;
-  --on-accent: #081720;
-  color-scheme: dark;
+  --bg: #f6f7f6; --surface: #ffffff; --surface-2: #edf1ef; --line: #d4ddd9; --line-strong: #687d78; --text: #0e1e24; --muted: #3f555b; --subtle: #4c646a; --accent: #006b5f; --accent-solid: #006b5f; --on-accent: #ffffff; --danger: #a61b29; --danger-bg: #fdf2f2; --danger-line: #e5b4b8; color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #0b0f12; --surface: #12181d; --surface-2: #192228; --line: #27343d; --line-strong: #617886; --text: #f3f6f8; --muted: #a6bac4; --subtle: #97aeb9; --accent: #5eead4; --accent-solid: #5eead4; --on-accent: #06211e; --danger: #fda4af; --danger-bg: #2a1216; --danger-line: #7f2936; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 
 :root {
-  font-family: Inter, 'Noto Sans Devanagari', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -165,8 +157,8 @@ input::placeholder { color: var(--subtle); opacity: 1; }
   background: #020617dd;
 }
 .dialog {
-  position: relative; width: min(620px, 100%); max-height: 90vh; overflow: auto;
-  padding: 22px; border-radius: 14px;
+  position: relative; width: min(620px, 100%); max-height: 90vh; overflow-y: auto;
+  padding: 22px 22px 28px; border-radius: 14px;
   background: var(--surface); border: 1px solid var(--line-strong); color: var(--text);
   box-shadow: 0 24px 80px #0009;
 }
@@ -187,6 +179,8 @@ input::placeholder { color: var(--subtle); opacity: 1; }
 .check small { color: var(--muted); white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .actions button { flex: 1; }
+.dialog .actions { flex-wrap: wrap; gap: 8px; }
+.dialog .actions button { flex: 1 1 auto; min-height: 40px; white-space: normal; line-height: 1.25; }
 .dialog .answer { margin-top: 12px; }
 .note { margin: 14px 0 0; color: var(--muted); font-size: .8rem; }
 
@@ -242,3 +236,10 @@ input::placeholder { color: var(--subtle); opacity: 1; }
 @media (max-width: 380px) {
   .shell { padding: 8px 10px 28px; }
 }
+
+html[lang='hi'], :lang(hi) h1, :lang(hi) h2, :lang(hi) h3 { letter-spacing: 0 !important; }
+html[lang='hi'] body { line-height: 1.6; }
+:lang(hi) h1, :lang(hi) h2, :lang(hi) h3 { line-height: 1.24; }
+.tabular, .metric, time, .count { font-variant-numeric: tabular-nums; }
+.pills span { flex: 0 1 auto; font-size: 0.75rem; }
+@media print { header, nav, footer, button, .nav-tools { display: none !important; } body { color: #000; background: #fff; } }

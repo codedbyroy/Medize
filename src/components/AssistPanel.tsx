@@ -12,10 +12,11 @@ interface Props {
   state: AssistState | null;
   origin: 'bar' | 'modal';
   lang: Lang;
+  onRetry?: () => void;
 }
 
 /** Grounded answer plus provider / language metadata. Renders nothing for other origins. */
-export function AssistPanel({ state, origin, lang }: Props) {
+export function AssistPanel({ state, origin, lang, onRetry }: Props) {
   const t = ui[lang];
   if (!state || state.origin !== origin) return null;
 
@@ -23,7 +24,7 @@ export function AssistPanel({ state, origin, lang }: Props) {
     return <div className="answer" role="status">{t.asking}</div>;
   }
   if (state.status === 'error') {
-    return <div className="answer answer-error" role="alert">{t.askError}</div>;
+    return <div className="answer answer-error" role="alert">{t.askError} {onRetry && <button type="button" onClick={onRetry}>{t.retry}</button>} <a href="tel:14555">{t.helplineCall("14555")}</a></div>;
   }
 
   const { response } = state;
@@ -38,7 +39,6 @@ export function AssistPanel({ state, origin, lang }: Props) {
       <p className="answer-text">{text}</p>
       <ul className="answer-meta">
         <li className={response.fallbackUsed ? 'chip chip-muted' : 'chip'}>{providerLabel}</li>
-        <li className="chip chip-muted">{`${t.languageLabel}: ${t.languageName}`}</li>
         <li className="chip chip-muted">{t.matched(response.matchedSchemes.length, response.matchedFacilities.length)}</li>
       </ul>
       <p className="answer-disclaimer">{t.aiDisclaimer}</p>

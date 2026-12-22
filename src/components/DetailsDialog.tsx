@@ -3,6 +3,7 @@ import type { ChecklistItem, Facility, Scheme } from '../../shared/types';
 import type { Lang } from '../lib/filters';
 import { callableNumber, mapsSearchUrl } from '../lib/links';
 import { cityLabel, facilityTypeLabel, ui } from '../i18n/strings';
+import { PhoneIcon, MapPinIcon, CopyIcon, PrinterIcon, ExternalLinkIcon, XIcon } from './Icons';
 import { AssistPanel, type AssistState } from './AssistPanel';
 
 export type DetailItem = Facility | Scheme;
@@ -37,6 +38,8 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
   const t = ui[lang];
   const dialogRef = useRef<HTMLDivElement>(null);
   const [ticks, setTicks] = useState<Record<string, boolean>>(() => readTicks(item.id));
+  const [previousTicks, setPreviousTicks] = useState<Record<string, boolean> | null>(null);
+  const [toast, setToast] = useState('');
   const title = lang === 'hi' ? item.nameHi : item.nameEn;
   const checklist = item.documents;
   const ticked = checklist.filter((doc) => ticks[doc.id]).length;
@@ -94,6 +97,8 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
   };
 
   const reset = () => {
+    setPreviousTicks(ticks);
+    setToast(t.checklistCleared);
     setTicks({});
     try { localStorage.removeItem(storageKey(item.id)); } catch { /* Browser storage can be unavailable. */ }
   };
@@ -111,7 +116,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} ref={dialogRef} lang={lang}>
-        <button className="close" onClick={onClose} aria-label={t.closeDetails}>×</button>
+        <button className="close" onClick={onClose} aria-label={t.closeDetails}><XIcon /></button>
         <h2 id="dialog-title">{title}</h2>
 
         <dl className="facts">
@@ -141,15 +146,15 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
         </dl>
 
         <p className="contact">
-          {callNumber && <a className="primary cta" href={`tel:${callNumber}`}>☎ {t.callNow} · {callNumber}</a>}
-          {isFacility(item) && !callNumber && <span className="muted">{t.unverifiedPhone}</span>}
+          {callNumber && <a className="primary cta" href={`tel:${callNumber}`}><PhoneIcon /> {t.callNow} · {callNumber}</a>}
+          {isFacility(item) && !callNumber && <><span className="muted">{t.unverifiedPhone}</span> <a href="tel:14555">{t.helplineCall("14555")} ({t.pmjayLabel})</a> <a href="tel:104">{t.helplineCall("104")} ({t.adviceLabel})</a></>}
           {isFacility(item) && (
             <a className="cta-secondary" href={mapsSearchUrl(item)} target="_blank" rel="noreferrer">
-              📍 {t.directions}{item.city ? ` · ${cityLabel(item.city, lang)}` : ''} ↗
+              <MapPinIcon /> {t.directions}{item.city ? ` · ${cityLabel(item.city, lang)}` : ''} <ExternalLinkIcon />
             </a>
           )}
           {item.officialUrl && (
-            <a href={item.officialUrl} target="_blank" rel="noreferrer">{t.portal} ↗</a>
+            <a href={item.officialUrl} target="_blank" rel="noreferrer">{t.portal} <ExternalLinkIcon /></a>
           )}
         </p>
 
@@ -168,12 +173,16 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
         ))}
 
         <div className="actions">
-          <button onClick={reset}>{t.reset}</button>
+          <button className="clear" onClick={reset}>{t.reset}</button>
+          <button onClick={() => { const text = [title, ...checklist.map((doc) => `${ticks[doc.id] ? '☑' : '☐'} ${itemLabel(doc, lang)}`)].join('\n'); void navigator.clipboard.writeText(text).then(() => setToast(lang === 'hi' ? 'कॉपी हो गया' : 'Copied')).catch(() => setToast(lang === 'hi' ? 'कॉपी नहीं हुआ' : 'Copy failed')); }}><CopyIcon /> {t.copyWhatsApp}</button>
+          <button onClick={() => window.print()}><PrinterIcon /> {t.printChecklist}</button>
           <button className="primary" onClick={() => onAsk(item)} disabled={assist?.status === 'loading'}>
             {t.ask}
           </button>
         </div>
-        <AssistPanel state={assist} origin="modal" lang={lang} />
+        <p role="status">{toast} {previousTicks && <button className="clear" onClick={() => { setTicks(previousTicks); try { localStorage.setItem(storageKey(item.id), JSON.stringify(previousTicks)); } catch { /* Browser storage can be unavailable. */ } setPreviousTicks(null); setToast(''); }}>{t.undo}</button>}</p>
+        <p className="note">{t.localOnlyHint}</p>
+        <AssistPanel state={assist} origin="modal" lang={lang} onRetry={() => onAsk(item)} />
 
         <p className="note">{t.disclaimer}</p>
       </div>

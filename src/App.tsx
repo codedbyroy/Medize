@@ -25,7 +25,9 @@ import {
   type Filters,
   type Lang,
 } from './lib/filters';
-import { cityLabel, facilityTypeLabel, ui } from './i18n/strings';
+import { cityLabel, facilityTypeLabel, schemeDisplayCode, ui } from './i18n/strings';
+import { navigate } from './lib/router';
+import { PhoneIcon, FileTextIcon, ChevronDownIcon } from './components/Icons';
 import { callableNumber } from './lib/links';
 import { AssistPanel, type AssistState } from './components/AssistPanel';
 import { DetailsDialog, type DetailItem } from './components/DetailsDialog';
@@ -45,8 +47,9 @@ const isFacility = (item: DetailItem): item is Facility => 'facilityType' in ite
  * The single call to action on a compact card. A helpline is actionable, so it
  * dials its verified number; everything else opens the details dialog.
  */
-function CardAction({ facility, label, callLabel, onOpen }: {
+function CardAction({ facility, label, callLabel, onOpen, lang }: {
   facility: Facility;
+  lang: Lang;
   label: string;
   callLabel: (number: string) => string;
   onOpen: () => void;
@@ -54,8 +57,8 @@ function CardAction({ facility, label, callLabel, onOpen }: {
   const number = callableNumber(facility);
   if (facility.facilityType === 'helpline' && number) {
     return (
-      <a className="primary cta" href={`tel:${number}`} aria-label={`${callLabel(number)} — ${facility.nameEn}`}>
-        ☎ {callLabel(number)}
+      <a className="primary cta" href={`tel:${number}`} aria-label={`${callLabel(number)} — ${lang === 'hi' ? facility.nameHi : facility.nameEn}`}>
+        <PhoneIcon /> {callLabel(number)}
       </a>
     );
   }
@@ -113,23 +116,25 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
   criteriaKeyRef.current = criteriaKey;
 
   const update = (key: 'state' | 'type' | 'scheme' | 'q', value: string) => setFilters((f) => ({ ...f, [key]: value }));
-  const setLang = (value: Lang) => {
-    if (value === lang) return;
-    const url = new URL(location.href);
-    url.searchParams.set('lang', value);
-    location.assign(url);
-  };
   const clearFilters = () => setFilters((f) => ({ ...f, state: '', type: '', scheme: '', q: '' }));
+
+  useEffect(() => {
+    if (initialLang) setFilters((f) => ({ ...f, lang: initialLang }));
+  }, [initialLang]);
 
   // ---- URL sync: filters <-> query string -------------------------------
   useEffect(() => {
-    const onPopState = () => setFilters(parseFilters(location.search));
+    const onPopState = () => { const params = new URLSearchParams(location.search); setFilters({ ...parseFilters(location.search), ...(!params.has('lang') && initialLang ? { lang: initialLang } : {}) }); if (!params.has('item')) setModal(null); };
     addEventListener('popstate', onPopState);
-    return () => removeEventListener('popstate', onPopState);
-  }, []);
+    addEventListener('medize:navigate', onPopState);
+    return () => { removeEventListener('popstate', onPopState); removeEventListener('medize:navigate', onPopState); };
+  }, [initialLang]);
 
   useEffect(() => {
-    const query = serializeFilters(filters);
+    const params = new URLSearchParams(serializeFilters(filters));
+    const item = new URLSearchParams(location.search).get('item');
+    if (item) params.set('item', item);
+    const query = params.toString();
     // `location.pathname` can be an empty string on some file-served origins, so
     // normalise it before handing the URL to history.replaceState.
     const base = location.pathname || '/';
@@ -151,16 +156,19 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    let liveReady = false;
     const loadLive = async () => {
       const health = await getHealth(signal);
       if (!health.ok || health.db !== 'ready') throw new ApiError('database unavailable', 503);
       const [schemeList, stateList] = await Promise.all([getSchemes(signal), getStates(signal)]);
       if (!schemeList.length) throw new ApiError('empty catalogue', 503);
       if (signal.aborted) return;
+      liveReady = true;
       setSchemes(schemeList);
       setStates(stateList.filter((s) => s.code !== 'IN').map((s) => ({ code: s.code, nameEn: s.nameEn, nameHi: s.nameHi })));
       setSource('live');
     };
+    void import('./data/catalog').then((offline) => { if (!signal.aborted && !liveReady) { setCatalogue(offline); setSchemes((current) => current.length ? current : offline.fallbackSchemes); setStates((current) => current.length ? current : offline.fallbackStates); setFacilities(offlineFacilities(offline, criteria).slice(0, PAGE_SIZE)); setFacilityTotal(offlineFacilities(offline, criteria).length); } });
     loadLive().catch(async () => {
       if (signal.aborted) return;
       const offline = await import('./data/catalog');
@@ -175,8 +183,8 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
 
   // ---- Facilities: server-side filters when live, local filters offline ---
   useEffect(() => {
-    if (source === 'checking') return;
-    if (source === 'offline') {
+    if (source === 'checking' && !catalogue) return;
+    if (source === 'offline' || source === 'checking') {
       if (!catalogue) return;
       const matches = offlineFacilities(catalogue, criteria);
       setFacilities(matches.slice(0, PAGE_SIZE));
@@ -280,14 +288,14 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
     const activeState = filters.state || undefined;
     const request = isFacility(item)
       ? buildAssistRequest({
-        question: `Eligibility and documents for ${item.nameEn}`,
+        question: lang === 'hi' ? `${item.nameHi} के लिए पात्रता और दस्तावेज़` : `Eligibility and documents for ${item.nameEn}`,
         lang,
         state: activeState ?? item.stateCode,
         type: item.facilityType,
         schemeCode: item.schemeCodes[0],
       })
       : buildAssistRequest({
-        question: `Eligibility, documents and coverage for ${item.nameEn} (${item.code})`,
+        question: lang === 'hi' ? `${item.nameHi} के लिए पात्रता, दस्तावेज़ और कवरेज` : `Eligibility, documents and coverage for ${item.nameEn} (${item.code})`,
         lang,
         state: activeState ?? item.stateCode ?? undefined,
         schemeCode: item.code,
@@ -296,11 +304,34 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
     void runAssist('modal', { ...request, allowExternal: false });
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    let request = 0;
+    const syncItem = () => {
+      const current = ++request;
+      const id = new URLSearchParams(location.search).get('item');
+      const found = id && [...schemes, ...facilities].find((item) => item.id === id);
+      const fallback = id && [...(catalogue?.fallbackSchemes ?? []), ...(catalogue?.fallbackFacilities ?? [])].find((item) => item.id === id);
+      if (found || !id || source !== 'live') { setModal(found || fallback || null); return; }
+      setModal(null);
+      fetch('/api/facilities/' + encodeURIComponent(id))
+        .then((response) => { if (!response.ok) throw new Error('Facility fetch failed'); return response.json(); })
+        .then((item: Facility | null) => { if (!cancelled && current === request && new URLSearchParams(location.search).get('item') === id) setModal(item); })
+        .catch(() => { if (!cancelled && current === request && new URLSearchParams(location.search).get('item') === id) setModal(fallback || null); });
+    };
+    syncItem();
+    addEventListener('popstate', syncItem);
+    addEventListener('medize:navigate', syncItem);
+    return () => { cancelled = true; removeEventListener('popstate', syncItem); removeEventListener('medize:navigate', syncItem); };
+  }, [schemes, facilities, catalogue, source]);
+
   const openItem = (item: DetailItem) => {
     setAssist((previous) => (previous?.origin === 'modal' ? null : previous));
+    const url = new URL(location.href); url.searchParams.set('item', item.id); history.pushState(null, '', url);
     setModal(item);
   };
   const closeModal = useCallback(() => {
+    const url = new URL(location.href); url.searchParams.delete('item'); history.replaceState(null, '', url);
     setModal(null);
     setAssist((previous) => (previous?.origin === 'modal' ? null : previous));
   }, []);
@@ -320,22 +351,11 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
 
   return (
     <main className="shell">
-      <header className="topbar">
-        <div>
-          <strong className="brand">Medize</strong>
-          <span className="subtitle">Swasthya Setu · {t.tagline}</span>
-        </div>
-        <div className="lang" role="group" aria-label={t.languageGroup}>
-          <button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
-          <button aria-pressed={lang === 'hi'} onClick={() => setLang('hi')}>हिन्दी</button>
-        </div>
-      </header>
-
-      <p className="district-directory-link">
-        <a href={`/facilities?lang=${lang}${filters.state ? `&state=${encodeURIComponent(filters.state)}` : ''}`}>
-          {lang === 'hi' ? 'ज़िलावार स्वास्थ्य केंद्र देखें' : 'Browse health facilities by district'} →
-        </a>
-      </p>
+      <div aria-label={t.languageGroup}>
+        <h1>{t.catalogueHeading}</h1>
+        <span className={`status status-${source}`}>{apiLabel}</span>
+        <p className="district-directory-link"><a href={`/facilities?lang=${lang}${filters.state ? `&state=${encodeURIComponent(filters.state)}` : ''}`} onClick={(event) => { event.preventDefault(); navigate(event.currentTarget.getAttribute('href')!); }}>{t.districtLink} →</a></p>
+      </div>
 
       <section className="controls" aria-label={t.filtersLabel}>
         <label className="field">
@@ -374,10 +394,11 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
           aria-controls="advanced-filters"
           onClick={() => setMoreOpen((open) => !open)}
         >
-          {moreOpen ? `▴ ${t.fewerFilters}` : `▾ ${t.moreFilters}`}
+          {moreOpen ? t.fewerFilters : `${t.moreFilters}${[filters.scheme, filters.q].filter(Boolean).length ? ` (${[filters.scheme, filters.q].filter(Boolean).length})` : ''}`} <ChevronDownIcon />
         </button>
 
         <div id="advanced-filters" className={moreOpen ? 'advanced open' : 'advanced'}>
+          <span>{t.popularStates}</span>
           <div className="chips" aria-label={t.state}>
             {QUICK_STATES.map((code) => (
               <button
@@ -401,7 +422,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
                   aria-pressed={filters.scheme === code}
                   onClick={() => update('scheme', filters.scheme === code ? '' : code)}
                 >
-                  {code === STATE_SCHEME_FILTER ? t.stateSchemes : code}
+                  {code === STATE_SCHEME_FILTER ? t.stateSchemes : schemeDisplayCode(code)}
                 </button>
               ))}
             </div>
@@ -414,18 +435,15 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             value={filters.q}
             onChange={(event) => update('q', event.target.value)}
           />
-          {hasActiveFilters(filters) && (
-            <button className="clear" onClick={clearFilters}>{t.clear}</button>
-          )}
         </div>
+        {hasActiveFilters(filters) && <button className="clear" onClick={clearFilters}>{t.clear}</button>}
       </section>
 
       <div className="emergency">
         <b>{t.emergency}</b>
         {EMERGENCY_NUMBERS.map((number) => (
-          <a key={number} href={`tel:${number}`}>{number}</a>
+          <a key={number} href={`tel:${number}`}>{number} {({ "108": t.ambulanceLabel, "112": t.emergencyLabel, "104": t.adviceLabel, "14555": t.pmjayLabel } as Record<string, string>)[number]}</a>
         ))}
-        <span className={`status status-${source}`}>{apiLabel}</span>
       </div>
 
       <form
@@ -440,15 +458,15 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
       >
         <button
           type="button"
-          className="assist-toggle"
+          className="assist-toggle" style={{ display: "block" }}
           aria-expanded={assistOpen}
           aria-controls="assist-fields"
           onClick={() => setAssistOpen((open) => !open)}
         >
-          ✦ {t.assistTitle} {assistOpen ? '▴' : '▾'}
+          <FileTextIcon /> {t.assistTitle} <ChevronDownIcon />
         </button>
-        <b className="assist-title">✦ {t.assistTitle}</b>
-        <div className="assist-fields" id="assist-fields">
+        
+        <div className="assist-fields" id="assist-fields" hidden={!assistOpen} style={{ display: assistOpen ? undefined : "none" }}>
           <p className="assist-privacy" id="assist-privacy">{t.assistPrivacy}</p>
           <input
             type="text"
@@ -468,6 +486,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             <input type="checkbox" checked={allowExternal} onChange={(event) => setAllowExternal(event.target.checked)} />
             {t.assistOptIn}
           </label>
+          <details><summary>{t.providersNote.split(":")[0]}</summary>{t.providersNote}</details>
           <button className="primary ask-submit" type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
             {t.askButton}
           </button>
@@ -479,7 +498,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
               askFromBar(prompt, false);
             }}>{prompt}</button>)}
           </div>
-          <AssistPanel state={assist} origin="bar" lang={lang} />
+          <AssistPanel state={assist} origin="bar" lang={lang} onRetry={() => barRequest && void runAssist("bar", barRequest)} />
           {assist?.origin === 'bar' && assist.status === 'done' && <div className="assistant-extras">
             <button type="button" onClick={() => void copyAnswer(answerText(assist.response))}>{lang === 'hi' ? 'उत्तर कॉपी करें' : 'Copy answer'}</button>
             {barRequest && <button type="button" onClick={() => {
@@ -496,7 +515,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
       </form>
 
       {source === 'checking' && <p role="status">{t.loading}</p>}
-      <section className="results" aria-live="polite" hidden={source === 'checking'}>
+      <section className="results" aria-live="polite">
         {showingSchemes && (
           <>
             <h2>{t.schemesHeading} <small>{schemeCards.length}</small></h2>
@@ -507,7 +526,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
                     <h3>{titleOf(scheme)}</h3>
                     <div className="pills">
                       <span>{scheme.level === 'state' ? t.levelState : t.levelCentral}</span>
-                      <span>{scheme.code}</span>
+                      <span>{schemeDisplayCode(scheme.code)}</span>
                       <span>{scheme.helpline ?? t.india}</span>
                     </div>
                     <button className="primary" onClick={() => openItem(scheme)}>{t.check}</button>
@@ -524,7 +543,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
         <div className="grid">
           {facilities.map((facility) => {
             const codes = facility.schemeCodes;
-            const schemeLabel = codes.length ? `${codes[0]}${codes.length > 1 ? ` +${codes.length - 1}` : ''}` : t.noSchemeLink;
+            const schemeLabel = codes.length ? `${schemeDisplayCode(codes[0])}${codes.length > 1 ? ` +${codes.length - 1}` : ''}` : t.noSchemeLink;
             return (
               <article className="card" key={facility.id}>
                 <h3>{titleOf(facility)}</h3>
@@ -535,6 +554,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
                 </div>
                 <CardAction
                   facility={facility}
+                  lang={lang}
                   label={t.check}
                   callLabel={t.helplineCall}
                   onOpen={() => openItem(facility)}

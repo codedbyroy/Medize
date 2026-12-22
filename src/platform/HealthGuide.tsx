@@ -1,79 +1,94 @@
 import { useState } from 'react';
 import type { Lang } from '../lib/filters';
+import { navigate } from '../lib/router';
+import { AlertTriangleIcon, BookmarkIcon, PhoneIcon } from '../components/Icons';
 
 const topics = [
-  { en: 'Headaches', hi: 'सिरदर्द', region: ['Head', 'सिर'], url: 'https://www.nhs.uk/symptoms/headaches/' },
-  { en: 'Chest pain', hi: 'सीने में दर्द', region: ['Chest', 'सीना'], url: 'https://www.nhs.uk/symptoms/chest-pain/' },
-  { en: 'Shortness of breath', hi: 'साँस लेने में तकलीफ़', region: ['Chest', 'सीना'], url: 'https://www.nhs.uk/symptoms/shortness-of-breath/' },
-  { en: 'Stomach ache', hi: 'पेट दर्द', region: ['Abdomen', 'पेट'], url: 'https://www.nhs.uk/symptoms/stomach-ache/' },
+  { en: 'Headaches', hi: 'सिरदर्द' },
+  { en: 'Chest pain', hi: 'सीने में दर्द' },
+  { en: 'Shortness of breath', hi: 'साँस लेने में तकलीफ़' },
+  { en: 'Stroke warning signs', hi: 'स्ट्रोक के चेतावनी संकेत' },
+  { en: 'Severe bleeding', hi: 'गंभीर रक्तस्राव' },
+  { en: 'Stomach ache', hi: 'पेट दर्द' },
 ];
-const regions = [topics[0].region, topics[1].region, topics[3].region];
+const acute = ['Chest pain', 'Shortness of breath', 'Stroke warning signs', 'Severe bleeding'];
+const guides = [
+  { id: 'pmjay', en: 'PM-JAY cashless admission checklist', hi: 'पीएम-जय कैशलेस भर्ती की सूची' },
+  { id: 'emergency', en: 'Emergency helpline guide', hi: 'आपातकालीन हेल्पलाइन मार्गदर्शिका' },
+  { id: 'medicine', en: 'Affordable generic medicines at Jan Aushadhi Kendras', hi: 'जन औषधि केंद्रों पर किफायती जेनेरिक दवाएँ' },
+  { id: 'blood', en: 'Blood bank and emergency requisition preparation', hi: 'ब्लड बैंक और आपातकालीन माँग की तैयारी' },
+  { id: 'doctor', en: 'Preparing notes for a doctor visit', hi: 'डॉक्टर से मिलने के लिए नोट तैयार करें' },
+];
+const storageKey = 'medize-guide-bookmarks';
 
 export default function HealthGuide({ lang }: { lang: Lang }) {
-  const hi = lang === 'hi';
-  const choose = (en: string, hindi: string) => hi ? hindi : en;
-  const [region, setRegion] = useState('');
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<(typeof topics)[number] | null>(null);
+  const choose = (en: string, hi: string) => lang === 'hi' ? hi : en;
+  const [selected, setSelected] = useState('');
   const [duration, setDuration] = useState('');
   const [severity, setSeverity] = useState('');
-  const [summary, setSummary] = useState(false);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
-  const keyword = query.trim().toLowerCase();
-  const results = topics.filter((item) => (!region || item.region[0] === region)
-    && (item.en.toLowerCase().includes(keyword) || item.hi.includes(keyword)));
+  const [copied, setCopied] = useState('');
+  const [bookmarks, setBookmarks] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+      return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === 'string') : [];
+    } catch { return []; }
+  });
+  const toggleBookmark = (id: string) => {
+    const next = bookmarks.includes(id) ? bookmarks.filter((item) => item !== id) : [...bookmarks, id];
+    setBookmarks(next);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  };
+  const topic = topics.find((item) => item.en === selected);
+  const summary = `${choose('Topic', 'विषय')}: ${topic?.[lang] || choose('Not selected', 'नहीं चुना')}\n${choose('Duration', 'अवधि')}: ${duration || choose('Not selected', 'नहीं चुना')}\n${choose('Severity', 'गंभीरता')}: ${severity === 'Severe' ? choose('Severe', 'गंभीर') : severity === 'Moderate' ? choose('Moderate', 'मध्यम') : severity === 'Mild' ? choose('Mild', 'हल्का') : choose('Not selected', 'नहीं चुना')}`;
 
   return <main className="platform-content workspace">
     <header className="workspace-title">
-      <h1>{choose('Health library', 'स्वास्थ्य जानकारी')}</h1>
-      <p>{choose('Find general information and prepare what to tell a clinician.', 'सामान्य जानकारी खोजें और डॉक्टर से बात करने की तैयारी करें।')}</p>
+      <h1>{choose('Visit guides', 'उपचार मार्गदर्शिका')}</h1>
+      <p>{choose('Practical information to help you prepare for care in India.', 'भारत में उपचार की तैयारी के लिए उपयोगी जानकारी।')}</p>
     </header>
-    <p className="workspace-notice">{choose('For an emergency in India', 'भारत में आपातकाल के लिए')} <a href="tel:112">{choose('Call 112', '112 पर कॉल करें')}</a></p>
     <div className="workspace-grid">
       <section className="workspace-sheet">
-        <h2>{choose('Step 1 · Find a topic', 'चरण 1 · विषय खोजें')}</h2>
-        <label className="chart-filters">{choose('Search topics', 'विषय खोजें')}
-          <input value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-        <div className="workspace-tabs">
-          <button aria-pressed={!region} onClick={() => setRegion('')}>{choose('All regions', 'सभी हिस्से')}</button>
-          {regions.map(([en, hindi]) => <button key={en} aria-pressed={region === en} onClick={() => setRegion(en)}>{choose(en, hindi)}</button>)}
-        </div>
-        {results.length === 0 && <p>{choose('No matching topics.', 'कोई विषय नहीं मिला।')}</p>}
-        <ul className="workspace-entries">{results.map((topic) => (
-          <li key={topic.url}>
-            <button onClick={() => { setSelected(topic); setSummary(false); setDuration(''); setSeverity(''); }}>{topic[lang]}</button>
-            <button aria-pressed={bookmarks.includes(topic.url)} onClick={() => setBookmarks((previous) =>
-              previous.includes(topic.url) ? previous.filter((url) => url !== topic.url) : [...previous, topic.url])}>
-              {choose('Bookmark', 'बुकमार्क')} · {topic[lang]}
-            </button>
-          </li>
-        ))}</ul>
-        {selected && <>
-          <h2>{choose('Step 2 · Prepare for a conversation', 'चरण 2 · बातचीत की तैयारी करें')}</h2>
-          <p>{selected[lang]} · <a href={selected.url} target="_blank" rel="noreferrer">{choose('Read the NHS article in English', 'NHS का अंग्रेज़ी लेख पढ़ें')}</a></p>
-          <form className="workspace-form" onSubmit={(event) => { event.preventDefault(); setSummary(true); }}>
-            <label>{choose('How long?', 'कितने समय से?')}
-              <select required value={duration} onChange={(event) => { setDuration(event.target.value); setSummary(false); }}>
-                <option value="">{choose('Choose', 'चुनें')}</option>
-                <option>{choose('Hours', 'कुछ घंटे')}</option><option>{choose('Days', 'कुछ दिन')}</option><option>{choose('Weeks or longer', 'कुछ सप्ताह या अधिक')}</option>
-              </select>
-            </label>
-            <label>{choose('How does it feel?', 'आपको कैसा लग रहा है?')}
-              <select required value={severity} onChange={(event) => { setSeverity(event.target.value); setSummary(false); }}>
-                <option value="">{choose('Choose', 'चुनें')}</option>
-                <option>{choose('Mild', 'हल्का')}</option><option>{choose('Moderate', 'मध्यम')}</option><option>{choose('Severe', 'तेज़')}</option>
-              </select>
-            </label>
-            <div className="wide"><button className="platform-button">{choose('Show my notes', 'मेरे नोट दिखाएँ')}</button></div>
-          </form>
-          {summary && <p role="status">{selected[lang]} · {duration} · {severity}. {choose('Share these details with a clinician. This tool does not assess urgency or diagnose.', 'ये बातें डॉक्टर को बताएँ। यह उपकरण बीमारी का निदान या स्थिति की गंभीरता का आकलन नहीं करता।')}</p>}
-        </>}
+        <h2>{choose('Prepare for a doctor visit', 'डॉक्टर से मिलने की तैयारी करें')}</h2>
+        {(acute.includes(selected) || severity === 'Severe') && <div role="alert" style={{ background: '#a61b29', color: '#fff', padding: '1rem', marginBottom: '1rem' }}>
+          <strong><AlertTriangleIcon /> {choose('Seek emergency help immediately.', 'तुरंत आपातकालीन सहायता लें।')}</strong>{' '}
+          <a style={{ color: '#fff' }} href="tel:108"><PhoneIcon /> {choose('Call 108 (Ambulance)', '108 पर कॉल करें (एम्बुलेंस)')}</a>{' · '}
+          <a style={{ color: '#fff' }} href="tel:112"><AlertTriangleIcon /> {choose('Call 112 (Emergency)', '112 पर कॉल करें (आपातकाल)')}</a>
+        </div>}
+        <form className="workspace-form" onSubmit={(event) => event.preventDefault()}>
+          <label>{choose('Topic', 'विषय')}
+            <select value={selected} onChange={(event) => { setSelected(event.target.value); setCopied(''); }}>
+              <option value="">{choose('Choose', 'चुनें')}</option>
+              {topics.map((item) => <option key={item.en} value={item.en}>{item[lang]}</option>)}
+            </select>
+          </label>
+          <label>{choose('How long?', 'कितने समय से?')}
+            <input value={duration} onChange={(event) => { setDuration(event.target.value); setCopied(''); }} />
+          </label>
+          <label>{choose('Severity', 'गंभीरता')}
+            <select value={severity} onChange={(event) => { setSeverity(event.target.value); setCopied(''); }}>
+              <option value="">{choose('Choose', 'चुनें')}</option>
+              <option value="Mild">{choose('Mild', 'हल्का')}</option>
+              <option value="Moderate">{choose('Moderate', 'मध्यम')}</option>
+              <option value="Severe">{choose('Severe', 'गंभीर')}</option>
+            </select>
+          </label>
+        </form>
+        <p>{choose('Share these notes with a clinician. This tool does not diagnose or assess urgency.', 'ये नोट डॉक्टर को बताएँ। यह उपकरण निदान या स्थिति की तात्कालिकता का आकलन नहीं करता।')}</p>
+        <pre style={{ whiteSpace: 'pre-wrap' }}>{summary}</pre>
+        <button type="button" onClick={() => { navigator.clipboard.writeText(summary).then(() => setCopied('success')).catch(() => setCopied('error')); }}>{choose('Copy visit summary', 'उपचार सारांश कॉपी करें')}</button>
+        {copied && <p role="status">{copied === 'success' ? choose('Copied.', 'कॉपी हो गया।') : choose('Could not copy. Select the notes above to copy them.', 'कॉपी नहीं हुआ। ऊपर के नोट चुनकर कॉपी करें।')}</p>}
       </section>
       <aside className="workspace-sheet activity">
-        <h2>{choose('Bookmarks this session', 'इस सत्र के बुकमार्क')}</h2>
-        <ul>{topics.filter((item) => bookmarks.includes(item.url)).map((item) => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{item[lang]} · NHS</a></li>)}</ul>
-        {!bookmarks.length && <p>{choose('No bookmarked topics yet.', 'अभी कोई विषय बुकमार्क नहीं है।')}</p>}
+        <h2>{choose('Visit guides', 'उपचार मार्गदर्शिकाएँ')}</h2>
+        {guides.map((guide) => <section key={guide.id}>
+          <h3>{guide[lang]}</h3>
+          <button type="button" aria-pressed={bookmarks.includes(guide.id)} aria-label={`${bookmarks.includes(guide.id) ? choose('Saved', 'सहेजा') : choose('Save', 'सहेजें')} · ${guide[lang]}`} onClick={() => toggleBookmark(guide.id)}><BookmarkIcon /> {bookmarks.includes(guide.id) ? choose('Saved', 'सहेजा') : choose('Save', 'सहेजें')}</button>
+          {guide.id === 'pmjay' && <><p>{choose('At the hospital help desk, ask about PM-JAY eligibility and cashless admission. Bring identification and your scheme card or details. Ask the desk to confirm coverage and required documents before admission.', 'अस्पताल के सहायता डेस्क पर पीएम-जय पात्रता और कैशलेस भर्ती के बारे में पूछें। पहचान पत्र और योजना कार्ड या विवरण साथ लाएँ। भर्ती से पहले कवरेज और आवश्यक दस्तावेज़ की पुष्टि करें।')}</p><p><a href="tel:14555">14555</a> · <button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&scheme=PMJAY`)}>{choose('Find PM-JAY facilities', 'पीएम-जय सुविधाएँ खोजें')}</button></p></>}
+          {guide.id === 'emergency' && <p><a href="tel:108">108 · {choose('Ambulance', 'एम्बुलेंस')}</a><br /><a href="tel:112">112 · {choose('Emergency', 'आपातकाल')}</a><br /><a href="tel:104">104 · {choose('Medical advice', 'चिकित्सा सलाह')}</a><br /><a href="tel:14555">14555 · {choose('PM-JAY helpline', 'पीएम-जय हेल्पलाइन')}</a></p>}
+          {guide.id === 'medicine' && <><p>{choose('Bring your prescription and ask the pharmacist about available generic medicines. Check any substitution with your clinician or pharmacist.', 'अपना पर्चा साथ लाएँ और फार्मासिस्ट से उपलब्ध जेनेरिक दवाओं के बारे में पूछें। दवा बदलने से पहले डॉक्टर या फार्मासिस्ट से जाँचें।')}</p><button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&type=jan_aushadhi`)}>{choose('Find Jan Aushadhi Kendras', 'जन औषधि केंद्र खोजें')}</button></>}
+          {guide.id === 'blood' && <><p>{choose('Bring the hospital requisition slip with the blood group and units requested. Ask the blood bank about availability and donor requirements; potential donors should ask about eligibility.', 'अस्पताल की माँग पर्ची साथ लाएँ, जिसमें रक्त समूह और आवश्यक यूनिट हों। उपलब्धता और दाता की आवश्यकताओं के बारे में ब्लड बैंक से पूछें; संभावित दाता पात्रता की जानकारी लें।')}</p><button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&type=blood_bank`)}>{choose('Find blood banks', 'ब्लड बैंक खोजें')}</button></>}
+          {guide.id === 'doctor' && <p>{choose('Record when symptoms began and their severity using the form. For chest pain, breathing difficulty, stroke signs, severe bleeding or severe symptoms, seek emergency help immediately.', 'लक्षण कब शुरू हुए और उनकी गंभीरता ऊपर दर्ज करें। सीने में दर्द, साँस की तकलीफ़, स्ट्रोक के संकेत, गंभीर रक्तस्राव या गंभीर लक्षणों पर तुरंत आपातकालीन सहायता लें।')}</p>}
+        </section>)}
       </aside>
     </div>
   </main>;

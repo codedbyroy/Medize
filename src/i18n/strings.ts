@@ -6,6 +6,21 @@ import type { FacilityType } from '../../shared/types';
 import type { Lang } from '../lib/filters';
 
 const en = {
+  popularStates: 'Popular states',
+  providersNote: 'External AI providers: Groq, Gemini, OpenRouter',
+  retryOffline: 'Retry using the catalogue',
+  retry: 'Retry',
+  copyWhatsApp: 'Copy for WhatsApp',
+  printChecklist: 'Print checklist',
+  checklistCleared: 'Cleared',
+  undo: 'Undo',
+  catalogueHeading: 'Find schemes & care',
+  districtLink: 'Browse health facilities by district',
+  ambulanceLabel: 'Ambulance',
+  emergencyLabel: 'Emergency',
+  adviceLabel: 'Health advice',
+  pmjayLabel: 'PM-JAY',
+  localOnlyHint: 'Checks the local verified catalogue without external AI.',
   tagline: 'Government health services, schemes and trusted care — in one place.',
   state: 'State / UT',
   all: 'All India',
@@ -50,7 +65,7 @@ const en = {
   showing: (shown: number, total: number) => `Showing ${shown} of ${total}`,
   assistTitle: 'Eligibility & Document Helper',
   assistPrivacy: 'Ask about schemes and documents. Leave out names, ID numbers and medical details.',
-  assistOptIn: 'Allow Groq, Gemini or OpenRouter to process this question for an AI answer.',
+  assistOptIn: 'Allow optional external AI to answer this question (never send names, IDs or medical details).',
   checklistPrivacy: 'Checklist progress is saved in this browser. Reset it after use on a shared device.',
   assistPlaceholder: 'Ask about eligibility or documents',
   assistLabel: 'Question about eligibility or documents',
@@ -81,6 +96,21 @@ const en = {
 export type Dictionary = typeof en;
 
 const hi: Dictionary = {
+  popularStates: 'लोकप्रिय राज्य',
+  providersNote: 'बाहरी एआई प्रदाता: Groq, Gemini, OpenRouter',
+  retryOffline: 'सूची से फिर प्रयास करें',
+  retry: 'फिर प्रयास करें',
+  copyWhatsApp: 'व्हाट्सऐप के लिए कॉपी करें',
+  printChecklist: 'सूची प्रिंट करें',
+  checklistCleared: 'सूची साफ़ हुई',
+  undo: 'पूर्ववत करें',
+  catalogueHeading: 'योजनाएँ और केंद्र खोजें',
+  districtLink: 'ज़िलावार स्वास्थ्य केंद्र देखें',
+  ambulanceLabel: 'एम्बुलेंस',
+  emergencyLabel: 'आपातकाल',
+  adviceLabel: 'स्वास्थ्य सलाह',
+  pmjayLabel: 'पीएम-जेएवाई',
+  localOnlyHint: 'बाहरी एआई के बिना स्थानीय सत्यापित सूची जाँचता है।',
   tagline: 'सरकारी स्वास्थ्य सेवाएँ, योजनाएँ और विश्वसनीय देखभाल — एक ही जगह।',
   state: 'राज्य / केंद्रशासित प्रदेश',
   all: 'पूरा भारत',
@@ -125,7 +155,7 @@ const hi: Dictionary = {
   showing: (shown: number, total: number) => `${total} में से ${shown} दिखाए जा रहे हैं`,
   assistTitle: 'पात्रता एवं दस्तावेज़ सहायक',
   assistPrivacy: 'योजनाओं और दस्तावेज़ों के बारे में पूछें। नाम, पहचान संख्या और चिकित्सा संबंधी जानकारी न लिखें।',
-  assistOptIn: 'AI उत्तर के लिए Groq, Gemini या OpenRouter को यह प्रश्न भेजने की अनुमति दें।',
+  assistOptIn: 'वैकल्पिक बाहरी एआई को उत्तर देने दें (नाम, पहचान संख्या या चिकित्सा जानकारी कभी न भेजें)।',
   checklistPrivacy: 'चेकलिस्ट की प्रगति इस ब्राउज़र में सहेजी जाती है। साझा डिवाइस पर उपयोग के बाद इसे रीसेट करें।',
   assistPlaceholder: 'पात्रता या दस्तावेज़ों के बारे में पूछें',
   assistLabel: 'पात्रता या दस्तावेज़ों से जुड़ा प्रश्न',
@@ -222,4 +252,9 @@ export function cityLabel(city: string | null | undefined, lang: Lang): string {
  */
 export function hasLatinScript(value: string): boolean {
   return /[A-Za-z]/.test(value);
+}
+
+export function schemeDisplayCode(code: string): string {
+  const labels: Record<string, string> = { PMJAY: 'PM-JAY', AAROGYASRI_AP: 'Aarogyasri AP', SWASTHYA_SATHI_WB: 'Swasthya Sathi', ARK_KA: 'Arogya KA', MJPJAY_MH: 'MJPJAY MH', CMCHIS_TN: 'CMCHIS TN', KASP_KL: 'KASP KL', ATAL_AMRIT_AS: 'Atal Amrit AS', BHAMASHAH_RJ: 'RGHS / Chiranjeevi RJ' };
+  return labels[code] ?? code.replace(/_/g, ' ');
 }

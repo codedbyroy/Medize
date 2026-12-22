@@ -79,6 +79,7 @@ async function readJson<T>(path: string, signal: AbortSignal): Promise<T> {
 export default function DistrictFacilities({ lang }: { lang: Lang }) {
   const t = (en: string, hi: string) => lang === 'hi' ? hi : en;
   const [index, setIndex] = useState<Directory | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [stateCode, setStateCode] = useState(() => new URLSearchParams(location.search).get('state')?.toUpperCase() ?? '');
   const [district, setDistrict] = useState(() => new URLSearchParams(location.search).get('district') ?? '');
   const [type, setType] = useState(() => new URLSearchParams(location.search).get('kind') ?? '');
@@ -220,11 +221,17 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
       </header>
 
       <p>{t('166,960 facilities · 653 districts · 36 states & UTs', '१,६६,९६० स्वास्थ्य केंद्र · ६५३ ज़िले · ३६ राज्य और केंद्र शासित प्रदेश')}</p>
+      {state && <button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&state=${stateCode}`)} data-tip={t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')} title={t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}>{t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}</button>}
+      <section className="workspace-sheet" aria-label={t('Facility filters', 'केंद्र खोज के फ़िल्टर')}>
+        <div className="search-row">
+          <input aria-label={t('Search facilities', 'स्वास्थ्य केंद्र खोजें')} disabled={!districts} value={query} onChange={(event) => { setQuery(event.target.value); setLimit(pageSize); }} placeholder={t('Name, locality or district', 'नाम, इलाका या ज़िला')} />
+          <button type="button" className="primary" onClick={() => document.querySelector<HTMLElement>('.district-result-bar')?.scrollIntoView({ behavior: 'smooth' })}>{t('Search', 'खोजें')}</button>
+          <button type="button" aria-expanded={filtersOpen} aria-controls="district-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}>{t('Filters', 'फ़िल्टर')} {[stateCode, district, type, localOnly || category].filter(Boolean).length || ''}</button>
+        </div>
+        <div id="district-filter-panel" hidden={!filtersOpen}>
       <div className="district-shortcuts" aria-label={t('Quick-pick states', 'राज्य चुनें')}>
         {['KA', 'MH', 'UP', 'TN', 'RJ', 'DL'].map((code) => <button key={code} type="button" data-tip={lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code} title={lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code} aria-pressed={stateCode === code} onClick={() => changeState(code)}>{lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code}</button>)}
       </div>
-      {state && <button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&state=${stateCode}`)} data-tip={t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')} title={t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}>{t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}</button>}
-      <section className="workspace-sheet" aria-label={t('Facility filters', 'केंद्र खोज के फ़िल्टर')}>
         <div className="district-filters">
           <label>{t('State or union territory', 'राज्य या केंद्र शासित प्रदेश')}
             <select value={state ? stateCode : ''} onChange={(event) => changeState(event.target.value)}>
@@ -248,10 +255,6 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
               {availableTypes.map((id) => <option key={id} value={id}>{typeName(id)}</option>)}
             </select>
           </label>
-          <label>{t('Search facilities', 'स्वास्थ्य केंद्र खोजें')}
-            <input disabled={!districts} value={query} onChange={(event) => { setQuery(event.target.value); setLimit(pageSize); }}
-              placeholder={t('Name, locality or district', 'नाम, इलाका या ज़िला')} />
-          </label>
         </div>
         <div className="district-shortcuts" aria-label={t('Facility categories', 'केंद्र की श्रेणियाँ')}>
           {categories.map(([en, hi], id) => <button key={en} type="button" data-tip={t(en, hi)} title={t(en, hi)} aria-pressed={category === id} onClick={() => { setCategory(id); setType(''); setLimit(pageSize); }}>{t(en, hi)}</button>)}
@@ -267,6 +270,7 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
             setLocalOnly(event.target.checked); setType(''); setLimit(pageSize);
           }} /> {t('State or district published lists only', 'केवल राज्य या ज़िले द्वारा प्रकाशित सूचियाँ')}
         </label>}
+        </div>
         <details className="district-sources">
           <summary>{t('Sources and coverage', 'स्रोत और कवरेज')} <ChevronDownIcon /></summary>
           <p>{t('These are published records, not a complete live census. The national snapshots do not identify the operator of each facility. Confirm operating hours, services and eligibility with the provider.',
@@ -297,8 +301,8 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
               <h2>{name}</h2>
               <ul className="district-list">{rows.map(([facility, kind, locality, source], rowIndex) => (
                 <li key={`${facility}-${kind}-${locality}-${source}-${rowIndex}`}>
-                  <span className="district-kind">{typeName(kind)}</span>
-                  <h3>{formatFacilityName(facility)}</h3>
+                  <div className="district-card-band"><span className="district-kind">{typeName(kind)}</span><span className="card-icon" aria-hidden="true">✚</span>
+                  <h3>{formatFacilityName(facility)}</h3><small>{state.name} / {name}</small></div>
                   {locality && <p>{locality}</p>}
                   <div className="district-card-links">
                     <span>{index.sources[source]?.label}</span>

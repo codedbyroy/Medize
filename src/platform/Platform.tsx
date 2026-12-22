@@ -150,6 +150,7 @@ export default function Platform() {
           </div>
         </div>
       </header>
+      {(['/catalogue', '/facilities', '/health-guide', '/workspace', '/emergency'] as string[]).includes(path) && <nav className="breadcrumb" aria-label="Breadcrumb"><a href={target('/')}>{lang === 'hi' ? 'मुखपृष्ठ' : 'Home'}</a><span aria-hidden="true">›</span><span aria-current="page">{({ '/catalogue': t.find, '/facilities': t.districts, '/health-guide': t.library, '/workspace': t.workspace, '/emergency': t.emergency } as Record<string, string>)[path]}</span></nav>}
 
       <dialog ref={commands} className="command-dialog" aria-label={t.command} onClose={() => { setQuery(''); setActive(0); }} onKeyDown={(event) => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setActive(n => (n + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % (results.length || 1)); }

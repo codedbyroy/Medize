@@ -238,7 +238,15 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
       const response = await askAssist(request);
       setAssist((previous) => previous === pending ? { origin, status: 'done', response } : previous);
     } catch {
-      setAssist((previous) => previous === pending ? { origin, status: 'error' } : previous);
+      const catalog = await import('./data/catalog');
+      const scheme = catalog.fallbackSchemes.find((item) => request.schemeCode && item.code === request.schemeCode);
+      const facility = catalog.fallbackFacilities.find((item) => request.state && item.stateCode === request.state && (!request.type || item.facilityType === request.type));
+      const response = {
+        answerEn: [scheme && `${scheme.nameEn}: ${scheme.eligibilityEn}`, facility && `Listed facility: ${facility.nameEn}.`, 'Confirm eligibility, availability and documents with the provider or official scheme.'].filter(Boolean).join(' '),
+        answerHi: [scheme && `${scheme.nameHi}: ${scheme.eligibilityHi}`, facility && `सूची में केंद्र: ${facility.nameHi}।`, 'पात्रता, उपलब्धता और दस्तावेज़ की पुष्टि केंद्र या आधिकारिक योजना से करें।'].filter(Boolean).join(' '),
+        providerUsed: null, fallbackUsed: true, matchedSchemes: scheme ? [scheme.code] : [], matchedFacilities: facility ? [facility.id] : [],
+      };
+      setAssist((previous) => previous === pending ? { origin, status: 'done', response } : previous);
     }
   }, []);
 

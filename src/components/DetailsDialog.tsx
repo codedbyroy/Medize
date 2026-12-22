@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChecklistItem, Facility, Scheme } from '../../shared/types';
 import type { Lang } from '../lib/filters';
 import { callableNumber, mapsSearchUrl } from '../lib/links';
-import { cityLabel, facilityTypeLabel, ui } from '../i18n/strings';
+import { cityLabel, facilityTypeLabel, schemeDisplayCode, ui } from '../i18n/strings';
 import { PhoneIcon, MapPinIcon, CopyIcon, PrinterIcon, ExternalLinkIcon, XIcon } from './Icons';
 import { AssistPanel, type AssistState } from './AssistPanel';
 
@@ -105,7 +105,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
 
   // A helpline row stores its number in `helpline`; a facility may also carry a
   // published landline in `phone`. Both are directly callable.
-  const callNumber = isFacility(item) ? callableNumber(item) : item.helpline;
+  const callNumber = isFacility(item) ? (item.facilityType !== 'helpline' && callableNumber(item) === '108' ? null : callableNumber(item)) : item.helpline;
   const openingHours = isFacility(item)
     ? (item.is24x7 ? t.open24 : t.confirmTimings)
     : null;
@@ -127,7 +127,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
               <dt>{t.facility}</dt>
               <dd>{facilityTypeLabel(item.facilityType, lang, 'long')}</dd>
               <dt>{t.linkedSchemes}</dt>
-              <dd>{item.schemeCodes.length ? item.schemeCodes.join(', ') : t.noSchemeLink}</dd>
+              <dd>{item.schemeCodes.length ? item.schemeCodes.map(schemeDisplayCode).join(', ') : t.noSchemeLink}</dd>
               <dt>{t.coverage}</dt>
               <dd>{[item.cashless ? t.cashless : null, openingHours].filter(Boolean).join(' · ') || t.schemeRules}</dd>
               <dt>{t.eligibility}</dt>

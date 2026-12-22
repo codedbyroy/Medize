@@ -179,7 +179,7 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
 
   function typeName(id: number) {
     const name = index?.types[id] ?? '';
-    return lang === 'hi' ? typeHindi[name] ?? name : name;
+    return lang === 'hi' ? typeHindi[name] ?? name : name.replace('<100 Bedded Hospital', 'Fewer than 100 beds');
   }
 
   function changeState(code: string) {
@@ -239,7 +239,7 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
               setDistrict(event.target.value); setType(''); setLimit(pageSize);
             }}>
               <option value="">{t('All listed districts', 'सूची के सभी ज़िले')}</option>
-              {districts?.map(([name]) => <option key={name}>{name}</option>)}
+              {districts?.map(([name]) => <option key={name} value={name}>{name.replace(/\*+$/, '')}</option>)}
             </select>
           </label>
           <label>{t('Facility type', 'केंद्र का प्रकार')}

@@ -244,4 +244,8 @@ html[lang='hi'] body { line-height: 1.6; }
 .pills span { flex: 0 1 auto; font-size: 0.75rem; }
 @media print { header, nav, footer, button, .nav-tools { display: none !important; } body { color: #000; background: #fff; } }
 
-.dialog { max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; }
+.dialog { max-height: calc(100dvh - 28px); overscroll-behavior: contain; }
+
+[data-tip] { position: relative; }
+[data-tip]::after { content: attr(data-tip); position: absolute; z-index: 100; top: calc(100% + .5rem); right: 0; width: max-content; max-width: min(18rem, 85vw); padding: .4rem .6rem; border-radius: .35rem; background: #17212b; color: #fff; font-size: .75rem; line-height: 1.3; white-space: normal; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; visibility: visible; }

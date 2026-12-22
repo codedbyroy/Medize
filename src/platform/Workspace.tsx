@@ -268,22 +268,22 @@ export default function Workspace({ lang }: { lang: Lang }) {
         </div>
         <nav className="workspace-tabs" aria-label={t.title}>
           {sections.map((name) => (
-            <button key={name} disabled={busy} aria-pressed={section === name} onClick={() => { setSection(name); setEditor(null); setError(''); }}>{t[name]}</button>
+            <button key={name} disabled={busy} data-tip={t[name]} title={t[name]} aria-pressed={section === name} onClick={() => { setSection(name); setEditor(null); setError(''); }}>{t[name]}</button>
           ))}
         </nav>
         <div className="workspace-grid">
           <section className="workspace-sheet">
-            <div className="sheet-heading"><h2>{t[section]}</h2><button className="platform-button" disabled={busy} onClick={() => setEditor('new')}>{t.add}</button></div>
+            <div className="sheet-heading"><h2>{t[section]}</h2><button className="platform-button" disabled={busy} onClick={() => setEditor('new')} data-tip={t.add} title={t.add}>{t.add}</button></div>
             {section === 'medication' && <p>{t.medicationNote}</p>}
             {section === 'appointment' && <p>{t.appointmentNote}</p>}
             {section === 'emergency' && <>
               <p>{t.emergencyNote} <a href="tel:108">108</a> · <a href="tel:112">112</a></p>
               {navigator.geolocation && <p>{t.locationHelp} <button onClick={showLocation}>{t.getLocation}</button></p>}
               {coordinates && <div role="status"><p>{coordinates}</p>
-                <button onClick={() => void navigator.clipboard.writeText(coordinates)}>{lang === 'hi' ? 'निर्देशांक कॉपी करें' : 'Copy coordinates'}</button>{' '}
-                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer">{lang === 'hi' ? 'मैप में खोलें' : 'Open in Maps'}</a>{' · '}
-                <a href={`sms:?body=${encodeURIComponent(coordinates)}`}>{lang === 'hi' ? 'SMS से साझा करें' : 'Share via SMS'}</a>{' · '}
-                <a href={`https://wa.me/?text=${encodeURIComponent(coordinates)}`} target="_blank" rel="noreferrer">{lang === 'hi' ? 'WhatsApp से साझा करें' : 'Share via WhatsApp'}</a>
+                <button onClick={() => void navigator.clipboard.writeText(coordinates)} data-tip={lang === 'hi' ? 'निर्देशांक कॉपी करें' : 'Copy coordinates'} title={lang === 'hi' ? 'निर्देशांक कॉपी करें' : 'Copy coordinates'}>{lang === 'hi' ? 'निर्देशांक कॉपी करें' : 'Copy coordinates'}</button>{' '}
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`} data-tip={lang === 'hi' ? 'मैप में खोलें' : 'Open in Maps'} title={lang === 'hi' ? 'मैप में खोलें' : 'Open in Maps'} target="_blank" rel="noreferrer">{lang === 'hi' ? 'मैप में खोलें' : 'Open in Maps'}</a>{' · '}
+                <a href={`sms:?body=${encodeURIComponent(coordinates)}`} data-tip={lang === 'hi' ? 'SMS से साझा करें' : 'Share via SMS'} title={lang === 'hi' ? 'SMS से साझा करें' : 'Share via SMS'}>{lang === 'hi' ? 'SMS से साझा करें' : 'Share via SMS'}</a>{' · '}
+                <a href={`https://wa.me/?text=${encodeURIComponent(coordinates)}`} data-tip={lang === 'hi' ? 'WhatsApp से साझा करें' : 'Share via WhatsApp'} title={lang === 'hi' ? 'WhatsApp से साझा करें' : 'Share via WhatsApp'} target="_blank" rel="noreferrer">{lang === 'hi' ? 'WhatsApp से साझा करें' : 'Share via WhatsApp'}</a>
               </div>}
               {locationError && <p role="alert">{t.locationError}</p>}
             </>}
@@ -341,7 +341,7 @@ export default function Workspace({ lang }: { lang: Lang }) {
                   })}
                 </svg>
               </figure>}
-              {!!history.length && <button onClick={() => exportCsv(visible)}>{t.export}</button>}
+              {!!history.length && <button onClick={() => exportCsv(visible)} data-tip={t.export} title={t.export}>{t.export}</button>}
             </>}
             {!visible.length && <p>{t.empty}</p>}
             <ul className="workspace-entries">{visible.map((entry) => (
@@ -352,9 +352,9 @@ export default function Workspace({ lang }: { lang: Lang }) {
                   {entry.kind === 'medication' && entry.dosage && <p>{t.dosage} · {entry.dosage}</p>}
                   {entry.kind === 'journal' && (['mood', 'stress', 'rest'] as const).map((name) => entry[name] && <p key={name}>{t[name]} · {entry[name]}/5</p>)}
                   {entry.kind === 'emergency' && <p><a href={`tel:${entry.phone}`}>{entry.phone}</a></p>}
-                  {(entry.kind === 'medication' || entry.kind === 'appointment') && <button onClick={() => calendarReminder(entry)}>{t.calendar}</button>}
+                  {(entry.kind === 'medication' || entry.kind === 'appointment') && <button onClick={() => calendarReminder(entry)} data-tip={t.calendar} title={t.calendar}>{t.calendar}</button>}
                 </div>
-                <div><button disabled={busy} onClick={() => setEditor(entry)}>{t.edit}</button><button disabled={busy} onClick={() => void mutate(entry.id)}>{t.remove}</button></div>
+                <div><button disabled={busy} onClick={() => setEditor(entry)} data-tip={t.edit} title={t.edit}>{t.edit}</button><button disabled={busy} onClick={() => void mutate(entry.id)} data-tip={t.remove} title={t.remove}>{t.remove}</button></div>
               </li>
             ))}</ul>
           </section>
@@ -362,7 +362,7 @@ export default function Workspace({ lang }: { lang: Lang }) {
             <h2>{t.recent}</h2>
             {!sorted.length && <p>{t.empty}</p>}
             <ul>{sorted.slice(0, 5).map((entry) => <li key={entry.id}><time dateTime={entry.date}>{entry.date}</time><span>{title(entry)}</span></li>)}</ul>
-            {!!entries.length && (confirmDelete ? <div role="group" aria-label={lang === 'hi' ? 'सभी रिकॉर्ड हटाएँ?' : 'Delete all entries?'}><span>{lang === 'hi' ? 'सभी रिकॉर्ड हटाएँ?' : 'Delete all entries?'}</span> <button disabled={busy} onClick={() => setConfirmDelete(false)}>{lang === 'hi' ? 'रद्द करें' : 'Cancel'}</button> <button disabled={busy} onClick={() => { setConfirmDelete(false); void mutate(undefined); }}>{lang === 'hi' ? 'हटाने की पुष्टि करें' : 'Confirm delete'}</button></div> : <button disabled={busy} onClick={() => setConfirmDelete(true)}>{t.clear}</button>)}
+            {!!entries.length && (confirmDelete ? <div role="group" aria-label={lang === 'hi' ? 'सभी रिकॉर्ड हटाएँ?' : 'Delete all entries?'}><span>{lang === 'hi' ? 'सभी रिकॉर्ड हटाएँ?' : 'Delete all entries?'}</span> <button disabled={busy} onClick={() => setConfirmDelete(false)}>{lang === 'hi' ? 'रद्द करें' : 'Cancel'}</button> <button disabled={busy} onClick={() => { setConfirmDelete(false); void mutate(undefined); }}>{lang === 'hi' ? 'हटाने की पुष्टि करें' : 'Confirm delete'}</button></div> : <button disabled={busy} onClick={() => setConfirmDelete(true)} data-tip={t.clear} title={t.clear}>{t.clear}</button>)}
           </aside>
         </div>
         {mode === 'private' && <Suspense fallback={<p role="status">{t.waiting}</p>}><Reports lang={lang} /></Suspense>}

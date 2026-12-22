@@ -7,7 +7,7 @@ import type { Lang } from '../lib/filters';
 
 const en = {
   popularStates: 'Popular states',
-  providersNote: 'External AI providers: Groq, Gemini, OpenRouter',
+  providersNote: 'Optional online help: Your question is sent to an external service. Do not include personal details.',
   retryOffline: 'Retry using the catalogue',
   retry: 'Retry',
   copyWhatsApp: 'Copy for WhatsApp',
@@ -97,7 +97,7 @@ export type Dictionary = typeof en;
 
 const hi: Dictionary = {
   popularStates: 'लोकप्रिय राज्य',
-  providersNote: 'बाहरी एआई प्रदाता: Groq, Gemini, OpenRouter',
+  providersNote: 'वैकल्पिक ऑनलाइन सहायता: आपका सवाल बाहरी सेवा को भेजा जाएगा। निजी जानकारी न लिखें।',
   retryOffline: 'सूची से फिर प्रयास करें',
   retry: 'फिर प्रयास करें',
   copyWhatsApp: 'व्हाट्सऐप के लिए कॉपी करें',
@@ -195,7 +195,7 @@ const TYPE_SHORT: Record<FacilityType, Record<Lang, string>> = {
 
 /** Full labels (filter chips). */
 const TYPE_LONG: Record<FacilityType, Record<Lang, string>> = {
-  hospital: { en: 'Empanelled hospitals', hi: 'सूचीबद्ध अस्पताल' },
+  hospital: { en: 'Empanelled hospital', hi: 'सूचीबद्ध अस्पताल' },
   jan_aushadhi: { en: 'Jan Aushadhi Kendras', hi: 'जन औषधि केंद्र' },
   blood_bank: { en: 'Blood banks', hi: 'रक्त बैंक' },
   helpline: { en: 'Emergency helplines', hi: 'आपातकालीन हेल्पलाइन' },

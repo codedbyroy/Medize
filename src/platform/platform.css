@@ -28,18 +28,18 @@
 .platform-button { background: var(--accent-solid); color: var(--on-accent); border: 1px solid var(--accent-solid); }
 .secondary-button { color: var(--text); border: 1px solid var(--line-strong); }
 .platform-button:hover, .secondary-button:hover { transform: translateY(-2px); }
-.hero-preview { padding: clamp(18px, 4vw, 44px); color: var(--hero-text); background: radial-gradient(ellipse at 100% 0%, #24596a, transparent 65%), var(--hero-bg); border-radius: 18px; box-shadow: 0 26px 60px #12283135; }
+.hero-preview { padding: clamp(18px, 4vw, 44px); color: var(--hero-text); background: var(--hero-bg); border-radius: 18px; box-shadow: 0 26px 60px #12283135; }
 .hero-preview h2 { margin: 14px 0 0; font-size: 1.45rem; }
-.hero-preview p { color: var(--hero-muted); line-height: 1.5; }
+.hero-preview p { text-wrap: pretty; color: var(--hero-muted); line-height: 1.5; }
 .hero-preview a { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; color: var(--hero-text); text-decoration: none; border-top: 1px solid var(--hero-line); }
 .hero-preview a:hover { color: #86f6e1; }
-.ecg { width: 100%; height: auto; max-height: 95px; fill: none; }
+.ecg { display: none; width: 100%; height: auto; max-height: 95px; fill: none; }
 .ecg-guide { stroke: var(--hero-line); stroke-width: .65; }
 .ecg-line { stroke: #67ebda; stroke-width: 2; stroke-linejoin: round; stroke-dasharray: 100; }
 .visit-guide, .faq { padding-block: 34px; border-top: 1px solid var(--line); }
 .visit-guide h2, .faq h2, .landing-features h2, .emergency-panel h2 { font-size: clamp(1.35rem, 3vw, 2.1rem); margin: 0 0 10px; letter-spacing: -.025em; }
 .platform-content section p, .platform-content figure { color: var(--muted); line-height: 1.6; }
-.platform-content .hero-preview p { color: var(--hero-muted); }
+.platform-content .hero-preview p { text-wrap: pretty; color: var(--hero-muted); }
 .visit-guide ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 4vw, 56px); margin: 24px 0 0; padding-inline-start: 22px; }
 .visit-guide li::marker { color: var(--accent); font-weight: 750; }
 .landing-features { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12px; margin-bottom: 16px; }

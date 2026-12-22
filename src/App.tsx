@@ -106,10 +106,11 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
   const lang = filters.lang;
   const t = ui[lang];
   const debouncedQ = useDebounced(filters.q, 250);
+  const effectiveQ = filters.q === '' ? '' : debouncedQ;
   // Only the fields that change the result set drive fetches (not `lang`).
   const criteria = useMemo<Filters>(
-    () => ({ ...filters, q: debouncedQ }),
-    [filters.state, filters.type, filters.scheme, debouncedQ], // eslint-disable-line react-hooks/exhaustive-deps
+    () => ({ ...filters, q: effectiveQ }),
+    [filters.state, filters.type, filters.scheme, effectiveQ], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const criteriaKey = JSON.stringify([criteria.state, criteria.type, criteria.scheme, criteria.q]);
   const criteriaKeyRef = useRef(criteriaKey);
@@ -436,7 +437,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             onChange={(event) => update('q', event.target.value)}
           />
         </div>
-        {hasActiveFilters(filters) && <button className="clear" onClick={clearFilters}>{t.clear}</button>}
+        {(hasActiveFilters(filters) || (source !== 'checking' && facilityTotal === 0)) && <button className="clear" onClick={clearFilters}>{t.clear}</button>}
       </section>
 
       <div className="emergency">
@@ -534,7 +535,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
                 ))}
               </div>
             ) : (
-              <p className="muted">{t.noResults}</p>
+              <p className="muted">{lang === 'hi' ? 'कोई मेल खाती योजना नहीं मिली। कोई फ़िल्टर हटाकर देखें।' : 'No matching schemes. Try clearing a filter.'}</p>
             )}
           </>
         )}

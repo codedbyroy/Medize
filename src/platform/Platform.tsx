@@ -102,6 +102,18 @@ export default function Platform() {
   }, [theme]);
 
   useEffect(() => {
+    const describe = (event: Event) => {
+      const control = (event.target as Element).closest<HTMLElement>('button, a, summary');
+      if (!control) return;
+      const description = control.getAttribute('aria-label') || control.textContent?.trim().replace(/\s+/g, ' ');
+      if (description && !control.hasAttribute('title')) control.title = description;
+    };
+    document.addEventListener('pointerover', describe);
+    document.addEventListener('focusin', describe);
+    return () => { document.removeEventListener('pointerover', describe); document.removeEventListener('focusin', describe); };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = lang;
     if (location.hash && location.hash !== '#eligibility-helper') {
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -164,6 +176,9 @@ export default function Platform() {
       <Suspense fallback={<p className="platform-content" role="status">{t.loading}</p>}>
         {catalogue ? <Catalogue initialLang={lang} /> : path === '/facilities' ? <DistrictFacilities lang={lang} /> : ['/workspace', '/workspace/private'].includes(path) ? <Workspace lang={lang} /> : path === '/health-guide' ? <HealthGuide lang={lang} /> : (
           <main className="platform-content">
+            <section className="launch-pages" aria-label={lang === 'hi' ? 'पृष्ठ देखें' : 'Explore pages'}>
+              {[[t.find, '/catalogue'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.workspace, '/workspace']].map(([label, url]) => <a className="launch-card" key={url} href={target(url)}>{label} <ArrowRightIcon /></a>)}
+            </section>
             <section className="landing-hero">
               <div className="hero-copy">
                 <h1>{t.headline}</h1>

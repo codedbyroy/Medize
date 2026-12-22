@@ -1,9 +1,10 @@
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ChecklistItem, Facility, Scheme } from '../../shared/types';
 import type { Lang } from '../lib/filters';
 import { callableNumber, mapsSearchUrl } from '../lib/links';
 import { cityLabel, facilityTypeLabel, schemeDisplayCode, ui } from '../i18n/strings';
-import { PhoneIcon, MapPinIcon, CopyIcon, PrinterIcon, ExternalLinkIcon, XIcon } from './Icons';
+import { PhoneIcon, MapPinIcon, CopyIcon, PrinterIcon, XIcon } from './Icons';
 import { AssistPanel, type AssistState } from './AssistPanel';
 
 export type DetailItem = Facility | Scheme;
@@ -150,11 +151,11 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
           {isFacility(item) && !callNumber && <><span className="muted">{t.unverifiedPhone}</span> <a href="tel:14555">{t.helplineCall("14555")} ({t.pmjayLabel})</a> <a href="tel:104">{t.helplineCall("104")} ({t.adviceLabel})</a></>}
           {isFacility(item) && (
             <a className="cta-secondary" data-tip={t.directions} title={t.directions} href={mapsSearchUrl(item)} target="_blank" rel="noreferrer">
-              <MapPinIcon /> {t.directions}{item.city ? ` · ${cityLabel(item.city, lang)}` : ''} <ExternalLinkIcon />
+              <MapPinIcon /> {t.directions}{item.city ? ` · ${cityLabel(item.city, lang)}` : ''} <ExternalLink aria-label={t.portal}><title>{t.portal}</title></ExternalLink>
             </a>
           )}
           {item.officialUrl && (
-            <a href={item.officialUrl} data-tip={t.portal} title={t.portal} target="_blank" rel="noreferrer">{t.portal} <ExternalLinkIcon /></a>
+            <a href={item.officialUrl} data-tip={t.portal} title={t.portal} target="_blank" rel="noreferrer">{t.portal} <ExternalLink aria-label={t.portal}><title>{t.portal}</title></ExternalLink></a>
           )}
         </p>
 

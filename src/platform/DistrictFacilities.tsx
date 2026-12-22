@@ -1,3 +1,4 @@
+import { Building2, MapPin, ShieldCheck, Phone, Search, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Lang } from '../lib/filters';
 import { navigate } from '../lib/router';
@@ -225,8 +226,8 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
       <section className="workspace-sheet" aria-label={t('Facility filters', 'केंद्र खोज के फ़िल्टर')}>
         <div className="search-row">
           <input aria-label={t('Search facilities', 'स्वास्थ्य केंद्र खोजें')} disabled={!districts} value={query} onChange={(event) => { setQuery(event.target.value); setLimit(pageSize); }} placeholder={t('Name, locality or district', 'नाम, इलाका या ज़िला')} />
-          <button type="button" className="primary" onClick={() => document.querySelector<HTMLElement>('.district-result-bar')?.scrollIntoView({ behavior: 'smooth' })}>{t('Search', 'खोजें')}</button>
-          <button type="button" aria-expanded={filtersOpen} aria-controls="district-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}>{t('Filters', 'फ़िल्टर')} {[stateCode, district, type, localOnly || category].filter(Boolean).length || ''}</button>
+          <button type="button" className="primary" onClick={() => document.querySelector<HTMLElement>('.district-result-bar')?.scrollIntoView({ behavior: 'smooth' })}><Search aria-label={t('Search', 'खोजें')}><title>{t('Search', 'खोजें')}</title></Search> {t('Search', 'खोजें')}</button>
+          <button type="button" aria-expanded={filtersOpen} aria-controls="district-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal aria-label={t('Filters', 'फ़िल्टर')}><title>{t('Filters', 'फ़िल्टर')}</title></SlidersHorizontal> {t('Filters', 'फ़िल्टर')} {[stateCode, district, type, localOnly || category].filter(Boolean).length || ''}</button>
         </div>
         <div id="district-filter-panel" hidden={!filtersOpen}>
       <div className="district-shortcuts" aria-label={t('Quick-pick states', 'राज्य चुनें')}>
@@ -301,9 +302,9 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
               <h2>{name}</h2>
               <ul className="district-list">{rows.map(([facility, kind, locality, source], rowIndex) => (
                 <li key={`${facility}-${kind}-${locality}-${source}-${rowIndex}`}>
-                  <div className="district-card-band"><span className="district-kind">{typeName(kind)}</span><span className="card-icon" aria-hidden="true">✚</span>
+                  <div className="district-card-band"><span className="district-kind">{typeName(kind)}</span><span className="card-icon"><Building2 aria-label="Facility"><title>Facility</title></Building2></span>
                   <h3>{formatFacilityName(facility)}</h3><small>{state.name} / {name}</small></div>
-                  {locality && <p>{locality}</p>}
+                  <div className="card-rows"><span><MapPin aria-label="Location"><title>Location</title></MapPin><strong>Location:</strong> {name}</span><span><Building2 aria-label="Type"><title>Type</title></Building2><strong>Type:</strong> {typeName(kind)}</span><span><ShieldCheck aria-label="Schemes"><title>Schemes</title></ShieldCheck><strong>Schemes:</strong> {t('Confirm with provider', 'केंद्र से पुष्टि करें')}</span><span><Phone aria-label="Helpline"><title>Helpline</title></Phone><strong>Helpline:</strong> 104</span></div>{locality && <p>{locality}</p>}
                   <div className="district-card-links">
                     <span>{index.sources[source]?.label}</span>
                     <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([facility, locality, name, state.name, 'India'].filter(Boolean).join(', '))}`}

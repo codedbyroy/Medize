@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { facilityMatches, schemeMatches, stateSchemeCodes, serializeFilters, type Lang } from '../lib/filters';
 import './platform.css';
@@ -142,7 +143,7 @@ export default function Platform() {
             {[[t.find, '/catalogue'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.workspace, '/workspace']].map(([label, url]) => <a key={url} href={target(url)} aria-current={path === url ? 'page' : undefined}>{label}</a>)}
           </nav>
           <div className="nav-tools">
-            <button data-tip={t.search} title={t.search} onClick={openCommands} aria-label={t.search} className="command-trigger">Ctrl / ⌘ K</button>
+            <button data-tip={t.search} title={t.search} onClick={openCommands} aria-label={t.search} className="command-trigger"><Search aria-label={t.search}><title>{t.search}</title></Search> Ctrl / ⌘ K</button>
             <button data-tip={lang === 'en' ? 'Switch to Hindi' : 'अंग्रेज़ी में बदलें'} title={lang === 'en' ? 'Switch to Hindi' : 'अंग्रेज़ी में बदलें'} onClick={switchLanguage} aria-label={lang === 'en' ? 'हिन्दी' : 'English'}>{lang === 'en' ? 'हिन्दी' : 'English'}</button>
             <button data-tip={t.theme} title={t.theme} aria-label={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}

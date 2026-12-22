@@ -1,3 +1,4 @@
+import { MapPin, Building2, ShieldCheck, Phone, FileText } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AssistRequest, Facility, Scheme } from '../shared/types';
 import {
@@ -27,7 +28,7 @@ import {
 } from './lib/filters';
 import { cityLabel, facilityTypeLabel, schemeDisplayCode, ui } from './i18n/strings';
 import { navigate } from './lib/router';
-import { PhoneIcon, FileTextIcon, ChevronDownIcon } from './components/Icons';
+import { PhoneIcon, ChevronDownIcon } from './components/Icons';
 import { callableNumber } from './lib/links';
 import { AssistPanel, type AssistState } from './components/AssistPanel';
 import { DetailsDialog, type DetailItem } from './components/DetailsDialog';
@@ -62,7 +63,7 @@ function CardAction({ facility, label, callLabel, onOpen, lang }: {
       </a>
     );
   }
-  return <button className="primary" onClick={onOpen} data-tip={label} title={label}>{label}</button>;
+  return <button className="primary" onClick={onOpen} data-tip={label} title={label} aria-label={label}>{label}</button>;
 }
 
 function useDebounced<T>(value: T, delay: number): T {
@@ -478,7 +479,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
           aria-controls="assist-fields"
           onClick={() => setAssistOpen((open) => !open)}
         >
-          <FileTextIcon /> {t.assistTitle} <ChevronDownIcon />
+          <FileText aria-label={t.assistTitle}><title>{t.assistTitle}</title></FileText> {t.assistTitle} <ChevronDownIcon />
         </button>
         
         <div className="assist-fields" id="assist-fields" hidden={!assistOpen} style={{ display: assistOpen ? undefined : "none" }}>
@@ -542,13 +543,15 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
               <div className="grid">
                 {schemeCards.map((scheme) => (
                   <article className="card" key={scheme.id}>
-                    <header className="card-header"><span className="card-category">{scheme.level === 'state' ? t.levelState : t.levelCentral}</span><span className="card-icon" aria-hidden="true">✚</span><h3>{titleOf(scheme)}</h3><small>{schemeDisplayCode(scheme.code)}</small></header>
-                    <div className="card-body"><div className="pills">
-                      <span><b>{t.coverage}:</b> {lang === 'hi' ? scheme.coverageHi : scheme.coverageEn}</span>
-                      <span><b>{t.eligibility}:</b> {lang === 'hi' ? scheme.eligibilityHi : scheme.eligibilityEn}</span>
-                      <span><b>{lang === 'hi' ? 'हेल्पलाइन' : 'Helpline'}:</b> {scheme.helpline ?? t.india}</span>
+                    <header className="card-header"><span className="card-category">{scheme.level === 'state' ? t.levelState : t.levelCentral}</span><span className="card-icon"><ShieldCheck aria-label="Scheme"><title>Scheme</title></ShieldCheck></span><h3>{titleOf(scheme)}</h3><small>{schemeDisplayCode(scheme.code)}</small></header>
+                    <div className="card-body"><div className="card-rows">
+                      <span><MapPin aria-label="Location"><title>Location</title></MapPin><strong>Location:</strong> {scheme.stateCode || t.india}</span>
+                      <span><Building2 aria-label="Type"><title>Type</title></Building2><strong>Type:</strong> {scheme.level === 'state' ? t.levelState : t.levelCentral}</span>
+                      <span><ShieldCheck aria-label="Scheme"><title>Scheme</title></ShieldCheck><strong>Scheme:</strong> {schemeDisplayCode(scheme.code)}</span>
+                      <span><Phone aria-label="Helpline"><title>Helpline</title></Phone><strong>Helpline:</strong> {scheme.helpline || '—'}</span>
+                      <p className="card-summary">{lang === 'hi' ? scheme.coverageHi : scheme.coverageEn}</p>
                     </div></div>
-                    <footer className="card-footer"><button className="primary" onClick={() => openItem(scheme)} data-tip={t.check} title={t.check}>{t.check}</button></footer>
+                    <footer className="card-footer"><small>{schemeDisplayCode(scheme.code)}</small><button className="primary" onClick={() => openItem(scheme)} data-tip={t.check} title={t.check} aria-label={t.check}>{t.check}</button></footer>
                   </article>
                 ))}
               </div>
@@ -566,13 +569,15 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             const schemeLabel = codes.length ? `${schemeDisplayCode(codes[0])}${codes.length > 1 ? ` +${codes.length - 1}` : ''}` : t.noSchemeLink;
             return (
               <article className="card" key={facility.id}>
-                <header className="card-header"><span className="card-category">{facilityTypeLabel(facility.facilityType, lang)}</span><span className="card-icon" aria-hidden="true">✚</span><h3>{titleOf(facility)}</h3><small>{facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</small></header>
-                <div className="card-body"><div className="pills">
-                  <span><b>{t.facility}:</b> {facilityTypeLabel(facility.facilityType, lang)}</span>
-                  <span><b>{t.linkedSchemes}:</b> {schemeLabel}</span>
-                  <span><b>{lang === 'hi' ? 'स्थान' : 'Location'}:</b> {cityLabel(facility.city, lang) || facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span>
+                <header className="card-header"><span className="card-category">{facilityTypeLabel(facility.facilityType, lang)}</span><span className="card-icon"><Building2 aria-label="Facility"><title>Facility</title></Building2></span><h3>{titleOf(facility)}</h3><small>{facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</small></header>
+                <div className="card-body"><div className="card-rows">
+                  <span><MapPin aria-label="Location"><title>Location</title></MapPin><strong>Location:</strong> {cityLabel(facility.city, lang) || facility.district || facility.stateCode}</span>
+                  <span><Building2 aria-label="Type"><title>Type</title></Building2><strong>Type:</strong> {facilityTypeLabel(facility.facilityType, lang)}</span>
+                  <span><ShieldCheck aria-label="Schemes"><title>Schemes</title></ShieldCheck><strong>Schemes:</strong> {schemeLabel}</span>
+                  <span><Phone aria-label="Helpline"><title>Helpline</title></Phone><strong>Helpline:</strong> {facility.helpline || facility.phone || '—'}</span>
+                  <p className="card-summary">{lang === 'hi' ? facility.addressHi : facility.addressEn}</p>
                 </div></div>
-                <footer className="card-footer"><CardAction
+                <footer className="card-footer"><small>{facility.stateCode}</small><CardAction
                   facility={facility}
                   lang={lang}
                   label={t.check}

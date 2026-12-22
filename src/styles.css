@@ -244,4 +244,4 @@ html[lang='hi'] body { line-height: 1.6; }
 .pills span { flex: 0 1 auto; font-size: 0.75rem; }
 @media print { header, nav, footer, button, .nav-tools { display: none !important; } body { color: #000; background: #fff; } }
 
-.dialog { max-height: calc(100dvh - 28px); overscroll-behavior: contain; }
+.dialog { max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; }

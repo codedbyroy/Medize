@@ -156,7 +156,7 @@ export default function Platform() {
           <div className="nav-tools">
             <button onClick={openCommands} aria-label={t.search} className="command-trigger">Ctrl / ⌘ K</button>
             <button onClick={switchLanguage} aria-label={lang === 'en' ? 'हिन्दी' : 'English'}>{lang === 'en' ? 'हिन्दी' : 'English'}</button>
-            <button aria-label={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <button aria-label={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} title={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
             </button>
           </div>

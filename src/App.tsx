@@ -100,6 +100,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
   const [barRequest, setBarRequest] = useState<AssistRequest | null>(null);
   // Mobile-only disclosure: secondary filters and the AI helper stay collapsed so
   // the state picker and the first result card are visible without scrolling.
+  const [resultView, setResultView] = useState<'schemes' | 'facilities'>(() => { const f = parseFilters(location.search); return f.type || f.q ? 'facilities' : 'schemes'; });
   const [moreOpen, setMoreOpen] = useState(false);
   const [assistOpen, setAssistOpen] = useState(() => location.hash === '#eligibility-helper');
 
@@ -116,7 +117,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
   const criteriaKeyRef = useRef(criteriaKey);
   criteriaKeyRef.current = criteriaKey;
 
-  const update = (key: 'state' | 'type' | 'scheme' | 'q', value: string) => setFilters((f) => ({ ...f, [key]: value }));
+  const update = (key: 'state' | 'type' | 'scheme' | 'q', value: string) => { if ((key === 'type' || key === 'q') && value) setResultView('facilities'); setFilters((f) => ({ ...f, [key]: value })); };
   const clearFilters = () => setFilters((f) => ({ ...f, state: '', type: '', scheme: '', q: '' }));
 
   useEffect(() => {
@@ -125,7 +126,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
 
   // ---- URL sync: filters <-> query string -------------------------------
   useEffect(() => {
-    const onPopState = () => { const params = new URLSearchParams(location.search); setFilters({ ...parseFilters(location.search), ...(!params.has('lang') && initialLang ? { lang: initialLang } : {}) }); if (!params.has('item')) setModal(null); };
+    const onPopState = () => { const params = new URLSearchParams(location.search); const restored = parseFilters(location.search); setFilters({ ...restored, ...(!params.has('lang') && initialLang ? { lang: initialLang } : {}) }); setResultView(restored.type || restored.q ? 'facilities' : 'schemes'); if (!params.has('item')) setModal(null); };
     addEventListener('popstate', onPopState);
     addEventListener('medize:navigate', onPopState);
     return () => { removeEventListener('popstate', onPopState); removeEventListener('medize:navigate', onPopState); };
@@ -356,7 +357,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
   );
   const schemeChoices = [...CENTRAL_SCHEME_FILTERS, STATE_SCHEME_FILTER];
   const apiLabel = source === 'live' ? t.online : source === 'offline' ? t.offline : t.checking;
-  const showingSchemes = !filters.type;
+  const showingSchemes = resultView === 'schemes';
 
   return (
     <main className="shell">
@@ -395,6 +396,14 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             ))}
           </div>
         </div>
+
+          <input
+            className="search"
+            aria-label={t.search}
+            placeholder={t.search}
+            value={filters.q}
+            onChange={(event) => update('q', event.target.value)}
+          />
 
         <button
           type="button"
@@ -437,13 +446,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             </div>
           </div>
 
-          <input
-            className="search"
-            aria-label={t.search}
-            placeholder={t.search}
-            value={filters.q}
-            onChange={(event) => update('q', event.target.value)}
-          />
+
         </div>
         {(hasActiveFilters(filters) || (source !== 'checking' && facilityTotal === 0)) && <button className="clear" onClick={clearFilters}>{t.clear}</button>}
       </section>
@@ -524,6 +527,10 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
       </form>
 
       {source === 'checking' && <p role="status">{t.loading}</p>}
+      <div className="catalogue-tabs" aria-label={t.filtersLabel}>
+        <button type="button" aria-pressed={showingSchemes} title={t.schemesHeading} aria-label={t.schemesHeading} onClick={() => setResultView('schemes')}>{t.schemesHeading} ({schemeCards.length})</button>
+        <button type="button" aria-pressed={!showingSchemes} title={t.facilitiesHeading} aria-label={t.facilitiesHeading} onClick={() => setResultView('facilities')}>{t.facilitiesHeading} ({facilityTotal})</button>
+      </div>
       <section className="results" aria-live="polite">
         {showingSchemes && (
           <>
@@ -548,6 +555,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
           </>
         )}
 
+        {!showingSchemes && <>
         <h2>{t.facilitiesHeading} <small>{facilityTotal}</small></h2>
         <div className="grid">
           {facilities.map((facility) => {
@@ -582,6 +590,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             <button onClick={() => void loadMore()} disabled={facilityStatus === 'loading'}>{t.showMore}</button>
           </div>
         )}
+        </>}
       </section>
 
       {modal && (

@@ -116,7 +116,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} ref={dialogRef} lang={lang}>
-        <button className="close" onClick={onClose} aria-label={t.closeDetails}><XIcon /></button>
+        <button className="close" onClick={onClose} aria-label={t.closeDetails} title={t.closeDetails}><XIcon /></button>
         <h2 id="dialog-title">{title}</h2>
 
         <dl className="facts">

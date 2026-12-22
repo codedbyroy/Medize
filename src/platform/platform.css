@@ -187,3 +187,16 @@ button[aria-label][title]:focus-visible::after { content: attr(title); position:
 .catalogue-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 button:not(:disabled):active { transform: translateY(1px); }
+
+.launch-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.launch-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: clamp(24px, 3vw, 36px); background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: 22px; box-shadow: 4px 5px 0 var(--line); }
+.launch-card:hover { outline: none; }
+.launch-header { display: flex; align-items: center; gap: 16px; }
+.launch-icon { display: grid; place-items: center; flex: 0 0 54px; height: 54px; border: 1px solid var(--line-strong); border-radius: 14px; color: var(--text); background: var(--surface-2); }
+.launch-icon svg { width: 26px; height: 26px; }
+.launch-header h3 { margin: 0; font-size: 1.2rem; }
+.platform-content .launch-subtitle { margin: 3px 0 0; font-size: .9rem; }
+.platform-content .launch-description { margin: 24px 0 12px; max-width: 45ch; }
+.platform-content .launch-best { margin: 0 0 24px; color: var(--text); }
+.launch-button { margin-top: auto; border-radius: 999px; }
+@media (max-width: 540px) { .launch-pages { grid-template-columns: 1fr; } }

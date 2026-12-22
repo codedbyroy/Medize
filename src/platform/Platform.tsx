@@ -181,7 +181,17 @@ export default function Platform() {
                 <div className="finder-shortcuts"><a href={target('/facilities')}>{lang === 'hi' ? '166,960 ज़िलावार केंद्र देखें →' : 'Browse 166,960 district facilities →'}</a><a href={target('/catalogue?scheme=PMJAY')}>{lang === 'hi' ? 'PM-JAY दस्तावेज़ सूची →' : 'PM-JAY checklist →'}</a></div>
               </div>
             </section>
-            <section className="visit-guide"><h2>{lang === 'hi' ? 'Medize देखें' : 'Explore Medize'}</h2><div className="workflow-strip">{[[t.find, '/catalogue'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.workspace, '/workspace']].map(([label, url]) => <p key={url}><a href={target(url)}>{label} →</a></p>)}</div><p><a href={target('/emergency')}>{lang === 'hi' ? 'आपातकाल और सवाल →' : 'Emergency & FAQ →'}</a></p></section>
+            <section className="visit-guide"><h2>{lang === 'hi' ? 'Medize देखें' : 'Explore Medize'}</h2><div className="launch-pages">{(lang === 'hi' ? [
+              [t.find, '/catalogue', 'योजनाएँ और सेवाएँ', 'स्वास्थ्य योजनाएँ और उपलब्ध सेवाएँ खोजें। जाने से पहले पात्रता और दस्तावेज़ देखें।', 'योजना की जानकारी', 'M4 12h16 M12 4v16'],
+              [t.districts, '/facilities', 'नज़दीकी केंद्र', 'अपने ज़िले में स्वास्थ्य केंद्र खोजें। जाने से पहले प्रदाता से विवरण की पुष्टि करें।', 'स्थानीय देखभाल', 'M4 20h16 M6 20V7l6-3 6 3v13 M10 20v-5h4v5'],
+              [t.library, '/health-guide', 'स्वास्थ्य मार्गदर्शन', 'स्वास्थ्य सेवाओं के बारे में जानकारी पाएँ। अपनी अगली यात्रा के लिए तैयारी करें।', 'यात्रा की तैयारी', 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z'],
+              [t.workspace, '/workspace', 'आपके स्वास्थ्य रिकॉर्ड', 'मुलाक़ातें और दवाएँ एक जगह दर्ज करें। नमूना रिकॉर्ड से शुरुआत करें।', 'देखभाल का रिकॉर्ड', 'M8 4h8 M9 3h6v3H9z M6 5H5v16h14V5h-1 M9 12h6 M12 9v6'],
+            ] : [
+              [t.find, '/catalogue', 'Schemes and services', 'Explore health schemes and available services. Check eligibility and documents before you go.', 'Scheme information', 'M4 12h16 M12 4v16'],
+              [t.districts, '/facilities', 'Care near you', 'Find health facilities in your district. Confirm details with the provider before visiting.', 'Local care', 'M4 20h16 M6 20V7l6-3 6 3v13 M10 20v-5h4v5'],
+              [t.library, '/health-guide', 'Health guidance', 'Learn about health services and prepare for your next visit.', 'Visit preparation', 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z'],
+              [t.workspace, '/workspace', 'Your health records', 'Keep appointments and medicines together. Start with sample records.', 'Tracking your care', 'M8 4h8 M9 3h6v3H9z M6 5H5v16h14V5h-1 M9 12h6 M12 9v6'],
+            ]).map(([label, url, subtitle, description, best, icon]) => <article className="launch-card" key={url}><div className="launch-header"><span className="launch-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg></span><div><h3>{label}</h3><p className="launch-subtitle">{subtitle}</p></div></div><p className="launch-description">{description}</p><p className="launch-best"><strong>{lang === 'hi' ? 'उपयुक्त:' : 'Best for:'} {best}</strong></p><a className="platform-button launch-button" href={target(url)}>{label} <ArrowRightIcon /></a></article>)}</div><p><a href={target('/emergency')}>{lang === 'hi' ? 'आपातकाल और सवाल →' : 'Emergency & FAQ →'}</a></p></section>
           </main>
         )}
       </Suspense>

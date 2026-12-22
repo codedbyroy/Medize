@@ -269,3 +269,15 @@ html[lang='hi'] body { line-height: 1.6; }
 .pills span::before { content: '•'; color: var(--accent); margin-right: 8px; }
 .card .primary, .card .cta { width: auto; align-self: flex-end; margin: auto 16px 0; }
 @media (max-width: 480px) { .search-row { flex-wrap: wrap; } .search-row input { flex-basis: 100%; } }
+
+/* Scannable results */
+.grid { grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 1024px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.card { border-radius: 16px; transition: transform .18s ease, box-shadow .18s ease; }
+.card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px #00000018; }
+.card-icon { width: 40px; height: 40px; }
+.pills span { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.pills span b { color: var(--text); }
+.card-footer { margin-top: auto; display: flex; justify-content: flex-end; }
+.dialog, .command-dialog { max-height: 85dvh; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }

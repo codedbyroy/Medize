@@ -544,9 +544,9 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
                   <article className="card" key={scheme.id}>
                     <header className="card-header"><span className="card-category">{scheme.level === 'state' ? t.levelState : t.levelCentral}</span><span className="card-icon" aria-hidden="true">✚</span><h3>{titleOf(scheme)}</h3><small>{schemeDisplayCode(scheme.code)}</small></header>
                     <div className="card-body"><div className="pills">
-                      <span>{scheme.level === 'state' ? t.levelState : t.levelCentral}</span>
-                      <span>{schemeDisplayCode(scheme.code)}</span>
-                      <span>{scheme.helpline ?? t.india}</span>
+                      <span><b>{t.coverage}:</b> {lang === 'hi' ? scheme.coverageHi : scheme.coverageEn}</span>
+                      <span><b>{t.eligibility}:</b> {lang === 'hi' ? scheme.eligibilityHi : scheme.eligibilityEn}</span>
+                      <span><b>{lang === 'hi' ? 'हेल्पलाइन' : 'Helpline'}:</b> {scheme.helpline ?? t.india}</span>
                     </div></div>
                     <footer className="card-footer"><button className="primary" onClick={() => openItem(scheme)} data-tip={t.check} title={t.check}>{t.check}</button></footer>
                   </article>
@@ -568,9 +568,9 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
               <article className="card" key={facility.id}>
                 <header className="card-header"><span className="card-category">{facilityTypeLabel(facility.facilityType, lang)}</span><span className="card-icon" aria-hidden="true">✚</span><h3>{titleOf(facility)}</h3><small>{facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</small></header>
                 <div className="card-body"><div className="pills">
-                  <span>{facilityTypeLabel(facility.facilityType, lang)}</span>
-                  <span>{schemeLabel}</span>
-                  <span>{cityLabel(facility.city, lang) || facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span>
+                  <span><b>{t.facility}:</b> {facilityTypeLabel(facility.facilityType, lang)}</span>
+                  <span><b>{t.linkedSchemes}:</b> {schemeLabel}</span>
+                  <span><b>{lang === 'hi' ? 'स्थान' : 'Location'}:</b> {cityLabel(facility.city, lang) || facility.district || (lang === 'hi' ? facility.stateNameHi : facility.stateNameEn)}</span>
                 </div></div>
                 <footer className="card-footer"><CardAction
                   facility={facility}

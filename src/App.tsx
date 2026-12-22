@@ -57,12 +57,12 @@ function CardAction({ facility, label, callLabel, onOpen, lang }: {
   const number = callableNumber(facility);
   if (facility.facilityType === 'helpline' && number) {
     return (
-      <a className="primary cta" href={`tel:${number}`} aria-label={`${callLabel(number)} — ${lang === 'hi' ? facility.nameHi : facility.nameEn}`}>
+      <a className="primary cta" href={`tel:${number}`} data-tip={callLabel(number)} title={callLabel(number)} aria-label={`${callLabel(number)} — ${lang === 'hi' ? facility.nameHi : facility.nameEn}`}>
         <PhoneIcon /> {callLabel(number)}
       </a>
     );
   }
-  return <button className="primary" onClick={onOpen}>{label}</button>;
+  return <button className="primary" onClick={onOpen} data-tip={label} title={label}>{label}</button>;
 }
 
 function useDebounced<T>(value: T, delay: number): T {
@@ -398,7 +398,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
 
         <button
           type="button"
-          className="more-toggle"
+          className="more-toggle" data-tip={moreOpen ? t.fewerFilters : t.moreFilters} title={moreOpen ? t.fewerFilters : t.moreFilters}
           aria-expanded={moreOpen}
           aria-controls="advanced-filters"
           onClick={() => setMoreOpen((open) => !open)}
@@ -445,7 +445,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             onChange={(event) => update('q', event.target.value)}
           />
         </div>
-        {(hasActiveFilters(filters) || (source !== 'checking' && facilityTotal === 0)) && <button className="clear" onClick={clearFilters}>{t.clear}</button>}
+        {(hasActiveFilters(filters) || (source !== 'checking' && facilityTotal === 0)) && <button className="clear" onClick={clearFilters} data-tip={t.clear} title={t.clear}>{t.clear}</button>}
       </section>
 
       <div className="emergency">
@@ -467,7 +467,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
       >
         <button
           type="button"
-          className="assist-toggle" style={{ display: "block" }}
+          className="assist-toggle" data-tip={t.assistTitle} title={t.assistTitle} style={{ display: "block" }}
           aria-expanded={assistOpen}
           aria-controls="assist-fields"
           onClick={() => setAssistOpen((open) => !open)}
@@ -496,7 +496,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
             {t.assistOptIn}
           </label>
           <details><summary>{t.providersNote.split(":")[0]}</summary>{t.providersNote}</details>
-          <button className="primary ask-submit" type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
+          <button className="primary ask-submit" data-tip={t.askButton} title={t.askButton} type="submit" disabled={assist?.status === 'loading' && assist.origin === 'bar'}>
             {t.askButton}
           </button>
           {questionError && <p className="field-error" id="assist-error" role="alert">{t.askEmpty}</p>}
@@ -509,7 +509,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
           </div>
           <AssistPanel state={assist} origin="bar" lang={lang} onRetry={() => barRequest && void runAssist("bar", barRequest)} />
           {assist?.origin === 'bar' && assist.status === 'done' && <div className="assistant-extras">
-            <button type="button" onClick={() => void copyAnswer(answerText(assist.response))}>{lang === 'hi' ? 'उत्तर कॉपी करें' : 'Copy answer'}</button>
+            <button type="button" onClick={() => void copyAnswer(answerText(assist.response))} data-tip={lang === 'hi' ? 'उत्तर कॉपी करें' : 'Copy answer'} title={lang === 'hi' ? 'उत्तर कॉपी करें' : 'Copy answer'}>{lang === 'hi' ? 'उत्तर कॉपी करें' : 'Copy answer'}</button>
             {barRequest && <button type="button" onClick={() => {
               setCopyStatus('');
               void runAssist('bar', { ...barRequest, allowExternal: false });
@@ -538,7 +538,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
                       <span>{schemeDisplayCode(scheme.code)}</span>
                       <span>{scheme.helpline ?? t.india}</span>
                     </div>
-                    <button className="primary" onClick={() => openItem(scheme)}>{t.check}</button>
+                    <button className="primary" onClick={() => openItem(scheme)} data-tip={t.check} title={t.check}>{t.check}</button>
                   </article>
                 ))}
               </div>
@@ -579,7 +579,7 @@ export default function App({ initialLang }: { initialLang?: Lang } = {}) {
         {facilities.length > 0 && facilities.length < facilityTotal && (
           <div className="more">
             <p className="muted">{t.showing(facilities.length, facilityTotal)}</p>
-            <button onClick={() => void loadMore()} disabled={facilityStatus === 'loading'}>{t.showMore}</button>
+            <button onClick={() => void loadMore()} data-tip={t.showMore} title={t.showMore} disabled={facilityStatus === 'loading'}>{t.showMore}</button>
           </div>
         )}
       </section>

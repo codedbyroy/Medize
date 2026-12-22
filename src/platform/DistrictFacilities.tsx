@@ -221,9 +221,9 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
 
       <p>{t('166,960 facilities · 653 districts · 36 states & UTs', '१,६६,९६० स्वास्थ्य केंद्र · ६५३ ज़िले · ३६ राज्य और केंद्र शासित प्रदेश')}</p>
       <div className="district-shortcuts" aria-label={t('Quick-pick states', 'राज्य चुनें')}>
-        {['KA', 'MH', 'UP', 'TN', 'RJ', 'DL'].map((code) => <button key={code} type="button" aria-pressed={stateCode === code} onClick={() => changeState(code)}>{lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code}</button>)}
+        {['KA', 'MH', 'UP', 'TN', 'RJ', 'DL'].map((code) => <button key={code} type="button" data-tip={lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code} title={lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code} aria-pressed={stateCode === code} onClick={() => changeState(code)}>{lang === 'hi' ? stateHindi[code] : index?.states.find((item) => item.code === code)?.name ?? code}</button>)}
       </div>
-      {state && <button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&state=${stateCode}`)}>{t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}</button>}
+      {state && <button type="button" onClick={() => navigate(`/catalogue?lang=${lang}&state=${stateCode}`)} data-tip={t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')} title={t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}>{t('Browse schemes for this state', 'इस राज्य की योजनाएँ देखें')}</button>}
       <section className="workspace-sheet" aria-label={t('Facility filters', 'केंद्र खोज के फ़िल्टर')}>
         <div className="district-filters">
           <label>{t('State or union territory', 'राज्य या केंद्र शासित प्रदेश')}
@@ -254,7 +254,7 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
           </label>
         </div>
         <div className="district-shortcuts" aria-label={t('Facility categories', 'केंद्र की श्रेणियाँ')}>
-          {categories.map(([en, hi], id) => <button key={en} type="button" aria-pressed={category === id} onClick={() => { setCategory(id); setType(''); setLimit(pageSize); }}>{t(en, hi)}</button>)}
+          {categories.map(([en, hi], id) => <button key={en} type="button" data-tip={t(en, hi)} title={t(en, hi)} aria-pressed={category === id} onClick={() => { setCategory(id); setType(''); setLimit(pageSize); }}>{t(en, hi)}</button>)}
         </div>
         {shortcuts.length > 0 && <div className="district-shortcuts" aria-label={t('Common facility types', 'प्रमुख केंद्र प्रकार')}>
           {shortcuts.map((id) => <button key={id} type="button" aria-pressed={activeType === String(id)} onClick={() => {
@@ -288,7 +288,7 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
         <section aria-label={t('Directory results', 'निर्देशिका के नतीजे')}>
           <div className="district-result-bar"><p role="status">{t(`${total.toLocaleString('en-IN')} matching records in ${state.name}`,
             `${stateHindi[state.code]} में ${total.toLocaleString('hi-IN')} मेल खाते रिकॉर्ड`)}</p>
-          {Boolean(district || type || query || onlyLocal || category) && <button type="button" onClick={clearFilters}>{t('Clear filters', 'फ़िल्टर हटाएँ')}</button>}
+          {Boolean(district || type || query || onlyLocal || category) && <button type="button" onClick={clearFilters} data-tip={t('Clear filters', 'फ़िल्टर हटाएँ')} title={t('Clear filters', 'फ़िल्टर हटाएँ')}>{t('Clear filters', 'फ़िल्टर हटाएँ')}</button>}
           </div>
           {!!district && !supportedDistrict && <p>{t('That district is absent from this snapshot. Showing all listed districts.', 'वह ज़िला इस सूची में नहीं है। सूची के सभी ज़िले दिखाए जा रहे हैं।')}</p>}
           {!total && <p>{t('No matching facilities. Try a different district, type or search.', 'कोई केंद्र नहीं मिला। दूसरा ज़िला, प्रकार या खोज आज़माएँ।')}</p>}
@@ -303,7 +303,7 @@ export default function DistrictFacilities({ lang }: { lang: Lang }) {
                   <div className="district-card-links">
                     <span>{index.sources[source]?.label}</span>
                     <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([facility, locality, name, state.name, 'India'].filter(Boolean).join(', '))}`}
-                      aria-label={t(`Search maps for ${formatFacilityName(facility)}`, `${formatFacilityName(facility)} को नक्शे में खोजें`)}>{t('Search maps ↗', 'नक्शे में खोजें ↗')}</a>
+                      aria-label={t(`Search maps for ${formatFacilityName(facility)}`, `${formatFacilityName(facility)} को नक्शे में खोजें`)} data-tip={t('Search maps', 'नक्शे में खोजें')} title={t('Search maps', 'नक्शे में खोजें')}>{t('Search maps ↗', 'नक्शे में खोजें ↗')}</a>
                   </div>
                 </li>
               ))}</ul>

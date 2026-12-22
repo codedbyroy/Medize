@@ -116,7 +116,7 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} ref={dialogRef} lang={lang}>
-        <button className="close" onClick={onClose} aria-label={t.closeDetails}><XIcon /></button>
+        <button className="close" onClick={onClose} data-tip={t.closeDetails} title={t.closeDetails} aria-label={t.closeDetails}><XIcon /></button>
         <h2 id="dialog-title">{title}</h2>
 
         <dl className="facts">
@@ -146,15 +146,15 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
         </dl>
 
         <p className="contact">
-          {callNumber && <a className="primary cta" href={`tel:${callNumber}`}><PhoneIcon /> {t.callNow} · {callNumber}</a>}
+          {callNumber && <a className="primary cta" href={`tel:${callNumber}`} data-tip={t.callNow} title={t.callNow}><PhoneIcon /> {t.callNow} · {callNumber}</a>}
           {isFacility(item) && !callNumber && <><span className="muted">{t.unverifiedPhone}</span> <a href="tel:14555">{t.helplineCall("14555")} ({t.pmjayLabel})</a> <a href="tel:104">{t.helplineCall("104")} ({t.adviceLabel})</a></>}
           {isFacility(item) && (
-            <a className="cta-secondary" href={mapsSearchUrl(item)} target="_blank" rel="noreferrer">
+            <a className="cta-secondary" data-tip={t.directions} title={t.directions} href={mapsSearchUrl(item)} target="_blank" rel="noreferrer">
               <MapPinIcon /> {t.directions}{item.city ? ` · ${cityLabel(item.city, lang)}` : ''} <ExternalLinkIcon />
             </a>
           )}
           {item.officialUrl && (
-            <a href={item.officialUrl} target="_blank" rel="noreferrer">{t.portal} <ExternalLinkIcon /></a>
+            <a href={item.officialUrl} data-tip={t.portal} title={t.portal} target="_blank" rel="noreferrer">{t.portal} <ExternalLinkIcon /></a>
           )}
         </p>
 
@@ -173,10 +173,10 @@ export function DetailsDialog({ item, lang, assist, onAsk, onClose }: Props) {
         ))}
 
         <div className="actions">
-          <button className="clear" onClick={reset}>{t.reset}</button>
-          <button onClick={() => { const text = [title, ...checklist.map((doc) => `${ticks[doc.id] ? '☑' : '☐'} ${itemLabel(doc, lang)}`)].join('\n'); void navigator.clipboard.writeText(text).then(() => setToast(lang === 'hi' ? 'कॉपी हो गया' : 'Copied')).catch(() => setToast(lang === 'hi' ? 'कॉपी नहीं हुआ' : 'Copy failed')); }}><CopyIcon /> {t.copyWhatsApp}</button>
-          <button onClick={() => window.print()}><PrinterIcon /> {t.printChecklist}</button>
-          <button className="primary" onClick={() => onAsk(item)} disabled={assist?.status === 'loading'}>
+          <button className="clear" onClick={reset} data-tip={t.reset} title={t.reset}>{t.reset}</button>
+          <button data-tip={t.copyWhatsApp} title={t.copyWhatsApp} onClick={() => { const text = [title, ...checklist.map((doc) => `${ticks[doc.id] ? '☑' : '☐'} ${itemLabel(doc, lang)}`)].join('\n'); void navigator.clipboard.writeText(text).then(() => setToast(lang === 'hi' ? 'कॉपी हो गया' : 'Copied')).catch(() => setToast(lang === 'hi' ? 'कॉपी नहीं हुआ' : 'Copy failed')); }}><CopyIcon /> {t.copyWhatsApp}</button>
+          <button onClick={() => window.print()} data-tip={t.printChecklist} title={t.printChecklist}><PrinterIcon /> {t.printChecklist}</button>
+          <button className="primary" onClick={() => onAsk(item)} data-tip={t.ask} title={t.ask} disabled={assist?.status === 'loading'}>
             {t.ask}
           </button>
         </div>

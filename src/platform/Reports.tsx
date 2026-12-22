@@ -97,7 +97,7 @@ export default function Reports({ lang }: { lang: Lang }) {
       <label>{tr('Report file', 'रिपोर्ट फ़ाइल')}<input type="file" name="file" accept="application/pdf,image/jpeg,image/png" required /></label>
       <label>{tr('Category', 'श्रेणी')}<select name="category">{categories.map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
       <label className="wide">{tr('Notes', 'नोट्स')}<textarea name="note" rows={2} maxLength={500} /></label>
-      <div className="wide"><button disabled={busy} className="platform-button">{tr('Upload report', 'रिपोर्ट अपलोड करें')}</button></div>
+      <div className="wide"><button disabled={busy} className="platform-button" data-tip={tr('Upload report', 'रिपोर्ट अपलोड करें')} title={tr('Upload report', 'रिपोर्ट अपलोड करें')}>{tr('Upload report', 'रिपोर्ट अपलोड करें')}</button></div>
     </form>
     <div className="workspace-form">
       <label>{tr('Search reports', 'रिपोर्ट खोजें')}<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
@@ -109,9 +109,9 @@ export default function Reports({ lang }: { lang: Lang }) {
     <ul className="workspace-entries">{visible.map((item) => <li key={item.id}>
       <div><b>{item.name}</b><p>{categories.find(([key]) => item.category === key)?.[1]} · {item.created_at.slice(0, 10)}</p>{item.note && <p>{item.note}</p>}</div>
       <div>
-        {item.mime.startsWith('image/') && <button disabled={busy} onClick={() => void act(item, 'preview')}>{tr('Preview', 'देखें')}</button>}
-        <button disabled={busy} onClick={() => void act(item, 'download')}>{tr('Download', 'डाउनलोड करें')}</button>
-        {deleteId === item.id ? <span>{tr('Delete this report?', 'यह रिपोर्ट हटाएँ?')} <button disabled={busy} onClick={() => setDeleteId(null)}>{tr('Cancel', 'रद्द करें')}</button> <button disabled={busy} onClick={() => void act(item, 'delete')}>{tr('Confirm delete', 'हटाने की पुष्टि करें')}</button></span> : <button disabled={busy} onClick={() => setDeleteId(item.id)}>{tr('Delete', 'हटाएँ')}</button>}
+        {item.mime.startsWith('image/') && <button disabled={busy} onClick={() => void act(item, 'preview')} data-tip={tr('Preview', 'देखें')} title={tr('Preview', 'देखें')}>{tr('Preview', 'देखें')}</button>}
+        <button disabled={busy} onClick={() => void act(item, 'download')} data-tip={tr('Download', 'डाउनलोड करें')} title={tr('Download', 'डाउनलोड करें')}>{tr('Download', 'डाउनलोड करें')}</button>
+        {deleteId === item.id ? <span>{tr('Delete this report?', 'यह रिपोर्ट हटाएँ?')} <button disabled={busy} onClick={() => setDeleteId(null)}>{tr('Cancel', 'रद्द करें')}</button> <button disabled={busy} onClick={() => void act(item, 'delete')}>{tr('Confirm delete', 'हटाने की पुष्टि करें')}</button></span> : <button disabled={busy} onClick={() => setDeleteId(item.id)} data-tip={tr('Delete', 'हटाएँ')} title={tr('Delete', 'हटाएँ')}>{tr('Delete', 'हटाएँ')}</button>}
       </div>
     </li>)}</ul>
     {!visible.length && <p>{tr('No matching reports.', 'कोई रिपोर्ट नहीं मिली।')}</p>}

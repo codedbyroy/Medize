@@ -91,7 +91,7 @@ export default function Platform() {
   };
   const pages = [
     [t.home, '/'], [t.find, '/catalogue'], [t.assistant, '/catalogue#eligibility-helper'],
-    [t.workspace, '/workspace'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.emergency, '/#emergency'],
+    [t.workspace, '/workspace'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.emergency, '/emergency'],
   ];
 
   const results = [...pages, ...(data?.fallbackSchemes.map(s => [lang === 'hi' ? s.nameHi : s.nameEn, '/catalogue?scheme=' + s.code]) ?? []), ...states.map(s => [lang === 'hi' ? s.nameHi : s.nameEn, '/catalogue?state=' + s.code]), ...(lang === 'hi' ? [['108 एम्बुलेंस','tel:108'],['112 आपातकाल','tel:112'],['104 चिकित्सा सलाह','tel:104'],['14555 PM-JAY हेल्पलाइन','tel:14555']] : [['108 Ambulance','tel:108'],['112 Emergency','tel:112'],['104 Medical advice','tel:104'],['14555 PM-JAY helpline','tel:14555']])].filter(([label]) => label.toLowerCase().includes(query.toLowerCase()));
@@ -137,14 +137,14 @@ export default function Platform() {
       <header className="platform-header">
         <div className="platform-nav">
           <a className="platform-brand" href={target('/')}><span className="brand-symbol" aria-hidden="true" /> Medize</a>
-          <button className="platform-menu" aria-expanded={menu} aria-controls="primary-navigation" onClick={() => setMenu(!menu)}>{t.menu}</button>
+          <button data-tip={t.menu} title={t.menu} aria-label={t.menu} className="platform-menu" aria-expanded={menu} aria-controls="primary-navigation" onClick={() => setMenu(!menu)}>{t.menu}</button>
           <nav id="primary-navigation" className={menu ? 'nav-links shown' : 'nav-links'}>
             {[[t.find, '/catalogue'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.workspace, '/workspace']].map(([label, url]) => <a key={url} href={target(url)} aria-current={path === url ? 'page' : undefined}>{label}</a>)}
           </nav>
           <div className="nav-tools">
-            <button onClick={openCommands} aria-label={t.search} className="command-trigger">Ctrl / ⌘ K</button>
-            <button onClick={switchLanguage} aria-label={lang === 'en' ? 'हिन्दी' : 'English'}>{lang === 'en' ? 'हिन्दी' : 'English'}</button>
-            <button aria-label={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <button data-tip={t.search} title={t.search} onClick={openCommands} aria-label={t.search} className="command-trigger">Ctrl / ⌘ K</button>
+            <button data-tip={lang === 'en' ? 'Switch to Hindi' : 'अंग्रेज़ी में बदलें'} title={lang === 'en' ? 'Switch to Hindi' : 'अंग्रेज़ी में बदलें'} onClick={switchLanguage} aria-label={lang === 'en' ? 'हिन्दी' : 'English'}>{lang === 'en' ? 'हिन्दी' : 'English'}</button>
+            <button data-tip={t.theme} title={t.theme} aria-label={lang === 'hi' ? (theme === 'dark' ? 'लाइट मोड चालू करें' : 'डार्क मोड चालू करें') : (theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
             </button>
           </div>
@@ -162,7 +162,7 @@ export default function Platform() {
       </dialog>
 
       <Suspense fallback={<p className="platform-content" role="status">{t.loading}</p>}>
-        {catalogue ? <Catalogue initialLang={lang} /> : path === '/facilities' ? <DistrictFacilities lang={lang} /> : ['/workspace', '/workspace/private'].includes(path) ? <Workspace lang={lang} /> : path === '/health-guide' ? <HealthGuide lang={lang} /> : (
+        {catalogue ? <Catalogue initialLang={lang} /> : path === '/facilities' ? <DistrictFacilities lang={lang} /> : ['/workspace', '/workspace/private'].includes(path) ? <Workspace lang={lang} /> : path === '/health-guide' ? <HealthGuide lang={lang} /> : path === '/emergency' ? (<main className="platform-content"><h1>{lang === 'hi' ? 'आपातकालीन हेल्पलाइन और सवाल' : 'Emergency Helplines & FAQ'}</h1><section id="emergency" className="emergency-banner"><h2>{t.urgent}</h2><div className="emergency-grid">{(lang === 'hi' ? [['108','एम्बुलेंस'],['112','आपातकाल'],['104','चिकित्सा सलाह'],['14555','PM-JAY हेल्पलाइन']] : [['108','Ambulance'],['112','Emergency'],['104','Medical advice'],['14555','PM-JAY helpline']]).map(([number,label]) => <a href={'tel:' + number} key={number}><PhoneIcon /> {number} · {label}</a>)}</div></section><section className="faq"><h2>{t.faq}</h2>{[...(lang === 'en' ? [['Is Medize free without login?','Yes. Browse without an account.'],['How do I verify eligibility?','Confirm eligibility with the official scheme or provider.'],['Is my information private and is AI optional?','The catalogue helper works without AI. Optional AI sends your question to the named provider.'],['Can I use it offline?','The offline catalogue is a limited fallback; availability depends on your connection and cached resources.']] : [['क्या यह मुफ़्त और बिना लॉगिन है?','हाँ, बिना खाते के जानकारी देखें।'],['पात्रता की पुष्टि कैसे करें?','आधिकारिक योजना या प्रदाता से पुष्टि करें।'],['क्या मेरी जानकारी निजी है और AI वैकल्पिक है?','सूची सहायक बिना AI चलता है। वैकल्पिक AI आपका सवाल बताए गए प्रदाता को भेजता है।'],['क्या यह ऑफ़लाइन चलेगा?','ऑफ़लाइन सूची सीमित है और उपलब्धता कनेक्शन तथा कैश पर निर्भर है।']])].map(([q,a]) => <details className="faq-item" key={q}><summary>{q}<span className="faq-chevron"><ChevronDownIcon /></span></summary><p>{a}</p></details>)}</section></main>) : (
           <main className="platform-content">
             <section className="landing-hero">
               <div className="hero-copy">
@@ -181,9 +181,7 @@ export default function Platform() {
                 <div className="finder-shortcuts"><a href={target('/facilities')}>{lang === 'hi' ? '166,960 ज़िलावार केंद्र देखें →' : 'Browse 166,960 district facilities →'}</a><a href={target('/catalogue?scheme=PMJAY')}>{lang === 'hi' ? 'PM-JAY दस्तावेज़ सूची →' : 'PM-JAY checklist →'}</a></div>
               </div>
             </section>
-            <section className="visit-guide"><h2>{t.guide}</h2><div className="workflow-strip">{(lang === 'en' ? ['Find empanelled care','Pack documents & copy for WhatsApp','Track your visit in sample workspace'] : ['सूचीबद्ध केंद्र खोजें','दस्तावेज़ तैयार करें और WhatsApp के लिए कॉपी करें','नमूना रिकॉर्ड में अपनी यात्रा दर्ज करें']).map(step => <p key={step}>{step}</p>)}</div></section>
-            <div className="landing-features"><section><h2>{t.helper}</h2><p>{t.helperBody}</p><p><a href={target('/catalogue#eligibility-helper')}>{lang === 'hi' ? 'मुझे कौन से दस्तावेज़ चाहिए? →' : 'What documents do I need? →'}</a></p><p><a href={target('/catalogue#eligibility-helper')}>{lang === 'hi' ? 'क्या मैं PM-JAY के लिए पात्र हूँ? →' : 'Am I eligible for PM-JAY? →'}</a></p></section><section id="emergency" className="emergency-banner"><h2>{t.urgent}</h2><div className="emergency-grid">{(lang === 'hi' ? [['108','एम्बुलेंस'],['112','आपातकाल'],['104','चिकित्सा सलाह'],['14555','PM-JAY हेल्पलाइन']] : [['108','Ambulance'],['112','Emergency'],['104','Medical advice'],['14555','PM-JAY helpline']]).map(([number,label]) => <a href={'tel:' + number} key={number}><PhoneIcon /> {number} · {label}</a>)}</div></section></div>
-            <section className="faq"><h2>{t.faq}</h2>{[...(lang === 'en' ? [['Is Medize free without login?','Yes. Browse without an account.'],['How do I verify eligibility?','Confirm eligibility with the official scheme or provider.'],['Is my information private and is AI optional?','The catalogue helper works without AI. Optional AI sends your question to the named provider.'],['Can I use it offline?','The offline catalogue is a limited fallback; availability depends on your connection and cached resources.']] : [['क्या यह मुफ़्त और बिना लॉगिन है?','हाँ, बिना खाते के जानकारी देखें।'],['पात्रता की पुष्टि कैसे करें?','आधिकारिक योजना या प्रदाता से पुष्टि करें।'],['क्या मेरी जानकारी निजी है और AI वैकल्पिक है?','सूची सहायक बिना AI चलता है। वैकल्पिक AI आपका सवाल बताए गए प्रदाता को भेजता है।'],['क्या यह ऑफ़लाइन चलेगा?','ऑफ़लाइन सूची सीमित है और उपलब्धता कनेक्शन तथा कैश पर निर्भर है।']])].map(([q,a]) => <details className="faq-item" key={q}><summary>{q}<span className="faq-chevron"><ChevronDownIcon /></span></summary><p>{a}</p></details>)}</section>
+            <section className="visit-guide"><h2>{lang === 'hi' ? 'Medize देखें' : 'Explore Medize'}</h2><div className="workflow-strip">{[[t.find, '/catalogue'], [t.districts, '/facilities'], [t.library, '/health-guide'], [t.workspace, '/workspace']].map(([label, url]) => <p key={url}><a href={target(url)}>{label} →</a></p>)}</div><p><a href={target('/emergency')}>{lang === 'hi' ? 'आपातकाल और सवाल →' : 'Emergency & FAQ →'}</a></p></section>
           </main>
         )}
       </Suspense>

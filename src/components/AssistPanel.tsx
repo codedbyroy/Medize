@@ -24,7 +24,7 @@ export function AssistPanel({ state, origin, lang, onRetry }: Props) {
     return <div className="answer" role="status">{t.asking}</div>;
   }
   if (state.status === 'error') {
-    return <div className="answer answer-error" role="alert">{t.askError} {onRetry && <button type="button" onClick={onRetry}>{t.retry}</button>} <a href="tel:14555">{t.helplineCall("14555")}</a></div>;
+    return <div className="answer answer-error" role="alert">{t.askError} {onRetry && <button type="button" onClick={onRetry} data-tip={t.retry} title={t.retry}>{t.retry}</button>} <a href="tel:14555">{t.helplineCall("14555")}</a></div>;
   }
 
   const { response } = state;
